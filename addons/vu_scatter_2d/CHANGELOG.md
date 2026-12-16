@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Empty prop slots now appear in the list. Remove one to free its slot, or use Undo to restore it.
 - Dropping a folder keeps usable props and explains why scenes with incompatible roots or recursive level instances were skipped. Drops during a tab switch require an active layer.
 
 ## 1.0.1-rc2

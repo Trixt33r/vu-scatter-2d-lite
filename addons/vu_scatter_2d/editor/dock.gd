@@ -810,6 +810,15 @@ func _rebuild_items() -> void:
 	for i in _palette.items.size():
 		var item := _palette.items[i]
 		if item == null:
+			# Keep the original index so removing a gap never deletes its neighbour.
+			var row := HBoxContainer.new()
+			var label := Label.new()
+			label.text = "Empty prop slot"
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.tooltip_text = "Remove this empty slot to make room for another prop."
+			row.add_child(label)
+			row.add_child(_remove_button(i))
+			_items_box.add_child(row)
 			continue
 		_items_box.add_child(_make_item_row(item, i, limit >= 0 and i >= limit))
 
@@ -869,13 +878,17 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 			_mark_dirty())
 		row.add_child(w)
 
+	row.add_child(_remove_button(index))
+	return row
+
+
+func _remove_button(index: int) -> Button:
 	var rm := Button.new()
 	rm.icon = get_theme_icon(&"Remove", &"EditorIcons")
 	rm.flat = true
 	rm.tooltip_text = "Remove this prop from the list (Ctrl+Z brings it back)."
 	rm.pressed.connect(_remove_item.bind(index))
-	row.add_child(rm)
-	return row
+	return rm
 
 
 ## The Inspector often shares a tab group with this panel; bring it to the
