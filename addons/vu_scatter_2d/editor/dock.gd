@@ -761,6 +761,7 @@ func _on_clear_layer() -> void:
 	for n in props:
 		undo_redo.add_do_method(_layer, &"remove_child", n)
 		undo_redo.add_undo_method(_layer, &"add_child", n)
+		undo_redo.add_undo_method(_layer, &"move_child", n, n.get_index())
 		undo_redo.add_undo_method(n, &"set_owner", root)
 		undo_redo.add_undo_reference(n)
 	undo_redo.commit_action()
@@ -1067,26 +1068,10 @@ func _on_new_palette() -> void:
 
 
 func _on_load_palette() -> void:
-	_open_dialog(EditorFileDialog.FILE_MODE_OPEN_FILE, func(path: String):
-		var res := load(path)
-		if res is ScatterPalette:
-			_assign_palette(res, "Load scatter palette")
-		else:
-			push_warning("Vu Scatter 2D: %s is not a ScatterPalette." % path))
-
+	pass
 
 func _on_save_palette() -> void:
-	if _palette == null:
-		return
-	_open_dialog(EditorFileDialog.FILE_MODE_SAVE_FILE, func(path: String):
-		var err := ResourceSaver.save(_palette, path)
-		if err != OK:
-			push_error("Vu Scatter 2D: could not save the preset (%s)." % error_string(err))
-			return
-		_palette.take_over_path(path)
-		EditorInterface.get_resource_filesystem().update_file(path)
-		_mark_dirty()
-		refresh())
+	pass
 
 
 func _open_dialog(mode: EditorFileDialog.FileMode, cb: Callable) -> void:

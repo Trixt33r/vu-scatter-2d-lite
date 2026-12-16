@@ -108,16 +108,4 @@ func pick_item(rng: RandomNumberGenerator) -> ScatterItem:
 	var active := get_active_items()
 	if active.is_empty():
 		return null
-	if not Edition.allows(&"weights"):
-		return active[rng.randi_range(0, active.size() - 1)]
-	var total := 0.0
-	for item in active:
-		total += maxf(item.weight, 0.0)
-	if total <= 0.0:
-		return active[rng.randi_range(0, active.size() - 1)]
-	var roll := rng.randf() * total
-	for item in active:
-		roll -= maxf(item.weight, 0.0)
-		if roll <= 0.0:
-			return item
-	return active[active.size() - 1]
+	return active[rng.randi_range(0, active.size() - 1)]

@@ -25,22 +25,18 @@ static func build(item: ScatterItem, palette: ScatterPalette, rng: RandomNumberG
 				inst.free()
 			return null
 		node = inst
+		# Save authored values before applying variation so shuffle cannot compound it.
+		node.set_meta(&"_vu_scatter_base", [node.scale, node.rotation, node.modulate])
 		node.scene_file_path = item.scene.resource_path
 	elif item.texture != null:
 		var sprite := Sprite2D.new()
 		sprite.texture = item.texture
-		if s.anchor_at_feet and Edition.allows(&"feet_anchor"):
-			var size := item.texture.get_size()
-			sprite.centered = false
-			sprite.offset = Vector2(-size.x * 0.5, -size.y)
 		node = sprite
 	else:
 		return null
 
 	node.position = position
 	randomize_props(node, s, rng)
-	if Edition.allows(&"z_index") and s.z_index != 0:
-		node.z_index = s.z_index
 
 	var src := item.get_source()
 	node.set_meta(PAINTED_META, src.resource_path if src != null else "")
@@ -53,32 +49,21 @@ static func roll(s, rng: RandomNumberGenerator) -> Dictionary:
 	var hi := maxf(s.scale_min, s.scale_max)
 	var sc := rng.randf_range(lo, hi)
 	var scale := Vector2(sc, sc)
-	if Edition.allows(&"flip"):
-		if rng.randf() < s.flip_h_chance:
-			scale.x = -scale.x
-		if rng.randf() < s.flip_v_chance:
-			scale.y = -scale.y
 	var rot := 0.0
 	if s.rotation_range_deg > 0.0:
 		rot = deg_to_rad(rng.randf_range(-s.rotation_range_deg, s.rotation_range_deg))
 	var mod := Color.WHITE
-	if Edition.allows(&"tint"):
-		mod = jitter_color(s.tint, s.tint_jitter, rng)
 	return {"scale": scale, "rotation": rot, "modulate": mod}
 
 
 static func randomize_props(node: Node2D, s, rng: RandomNumberGenerator) -> void:
 	var r := roll(s, rng)
-	node.scale = r.scale
-	node.rotation = r.rotation
-	node.modulate = r.modulate
-
-
-static func jitter_color(base: Color, jitter: float, rng: RandomNumberGenerator) -> Color:
-	if jitter <= 0.0:
-		return base
-	var c := base
-	var v := clampf(c.v * (1.0 + rng.randf_range(-0.25, 0.25) * jitter), 0.0, 1.0)
-	var h := fposmod(c.h + rng.randf_range(-0.08, 0.08) * jitter, 1.0)
-	c = Color.from_hsv(h, c.s, v, c.a)
-	return c
+	var base: Array = node.get_meta(&"_vu_scatter_base", [])
+	if base.size() == 3:
+		node.rotation = base[1] + r.rotation
+		node.scale = base[0] * r.scale
+		node.modulate = base[2] * r.modulate
+	else:
+		node.rotation = r.rotation
+		node.scale = r.scale
+		node.modulate = r.modulate

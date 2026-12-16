@@ -1,6 +1,6 @@
 @tool
 extends RefCounted
-## Lite/Pro feature gate. The build script flips EDITION to make the Lite zip.
+## Lite distribution. Premium engines are excluded from this build.
 ## Every Pro-only behaviour asks `allows()`, so Lite data opens unchanged in Pro.
 
 const EDITION := "lite" # "lite" or "pro"
@@ -22,7 +22,7 @@ const PRO_FEATURES: Array[StringName] = [
 
 
 static func is_pro() -> bool:
-	return EDITION == "pro"
+	return false
 
 
 static func allows(feature: StringName) -> bool:

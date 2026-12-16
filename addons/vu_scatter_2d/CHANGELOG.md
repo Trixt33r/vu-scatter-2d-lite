@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1-rc2
+- Clear Layer followed by Undo restores drawing order among manually placed and brush-painted props.
+
+## 1.0.1-rc1
+- Restore sibling order when undoing or cancelling erase strokes.
+- Retain authored scale, rotation and tint of newly painted scene roots during brush placement and shuffle.
+- Locate the Godot 4.8 native painting toolbar.
+- Remove premium placement engines and preset actions from the Lite package.
+
 ## 1.0.0 – first release
 - Fence side pieces: put a fence piece drawn running up the screen (art at least 1.5x taller than wide) in the same layer as the normal fence, and Line and Rectangle use it for the up-down runs, lined up so the corners meet. The Fences and Tour demos include one (fence_side.svg).
 - Fence art with a post at one end only gets an end post where a Line or Rectangle row stops, so a fence never ends on bare rails.
