@@ -121,6 +121,8 @@ func _bind_palette(p: ScatterPalette) -> void:
 	if _palette != null and _palette.changed.is_connected(_queue_rebuild):
 		_palette.changed.disconnect(_queue_rebuild)
 	_palette = p
+	if _notice != null:
+		_notice.visible = false
 	if _palette != null:
 		_palette.changed.connect(_queue_rebuild)
 	refresh()
@@ -244,7 +246,7 @@ func _build_ui() -> void:
 	# Props: what gets painted.
 	var props := _add_section("What to paint")
 	_drop_zone = Label.new()
-	_drop_zone.text = "Drag images, .tscn scenes or a folder\nhere from the FileSystem dock"
+	_drop_zone.text = "Drag images, Node2D scenes or a folder\nhere from the FileSystem dock"
 	if Edition.max_items() >= 0:
 		_drop_zone.text += "\n(Lite: up to %d)" % Edition.max_items()
 	_drop_zone.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -971,6 +973,44 @@ func _drop(_pos: Vector2, data: Variant) -> void:
 	_add_paths(_accepted_paths(data), "Add scatter props")
 
 
+## Read packed data without creating nodes or running tool scripts on drop.
+## Inherited scenes store the base scene in place of a root type.
+static func _has_2d_root(scene: PackedScene) -> bool:
+	while scene != null:
+		var state := scene.get_state()
+		if state.get_node_count() == 0:
+			return false
+		var kind := state.get_node_type(0)
+		if not kind.is_empty():
+			return ClassDB.is_parent_class(kind, &"Node2D")
+		scene = state.get_node_instance(0)
+	return false
+
+
+## A folder may include the level itself, or a scene that instances it.
+## Reuse results for shared subscenes within this drop only.
+static func _includes_level(scene: PackedScene, level: String, checked: Dictionary) -> bool:
+	if level.is_empty():
+		return false
+	if scene.resource_path == level:
+		return true
+	if checked.has(scene):
+		return checked[scene]
+	checked[scene] = false
+	var state := scene.get_state()
+	for i in state.get_node_count():
+		if state.is_node_instance_placeholder(i):
+			if state.get_node_instance_placeholder(i) == level:
+				checked[scene] = true
+				break
+			continue
+		var child := state.get_node_instance(i)
+		if child != null and _includes_level(child, level, checked):
+			checked[scene] = true
+			break
+	return checked[scene]
+
+
 ## Adds props from file paths (scenes or images), with undo. Turns Paint on
 ## when these are the first props, so the user can start right away.
 func _add_paths(paths: PackedStringArray, action: String) -> void:
@@ -980,6 +1020,17 @@ func _add_paths(paths: PackedStringArray, action: String) -> void:
 	var was_empty := items.is_empty()
 	var limit := Edition.max_items()
 	var skipped := 0
+	var bad_root := false
+	var recursive := false
+	var checked := {}
+	# The dock can briefly point at the previous tab during a scene switch.
+	# A drop then would use a different undo history from the target layer.
+	var root := EditorInterface.get_edited_scene_root()
+	if root == null or not is_instance_valid(_layer) or (_layer != root and not root.is_ancestor_of(_layer)):
+		_notice.text = "Select a scatter layer in the active scene and try again."
+		_notice.visible = true
+		return
+	var level := root.scene_file_path
 	for path in paths:
 		if limit >= 0 and items.size() >= limit:
 			skipped += 1
@@ -987,17 +1038,29 @@ func _add_paths(paths: PackedStringArray, action: String) -> void:
 		var res := load(path)
 		var item := ScatterItem.new()
 		if res is PackedScene:
+			if _includes_level(res, level, checked):
+				recursive = true
+				continue
+			if not _has_2d_root(res):
+				bad_root = true
+				continue
 			item.scene = res
 		elif res is Texture2D:
 			item.texture = res
 		else:
 			continue
 		items.append(item)
-	_notice.visible = skipped > 0 or paths.is_empty()
+	var messages := PackedStringArray()
 	if paths.is_empty():
-		_notice.text = "Nothing to add there: drop images or .tscn scenes (or a folder of them)."
-	elif skipped > 0:
-		_notice.text = "Lite holds up to %d props, so %d %s not added. Pro has no limit." % [limit, skipped, "was" if skipped == 1 else "were"]
+		messages.append("Drop images or scenes with a Node2D root, or a folder of them.")
+	if recursive:
+		messages.append("Skipped scenes that would place this level inside itself.")
+	if bad_root:
+		messages.append("Skipped scenes without a Node2D root. Use a 2D scene or an image.")
+	if skipped > 0:
+		messages.append("Lite holds up to %d props, so %d %s not added. Pro has no limit." % [limit, skipped, "was" if skipped == 1 else "were"])
+	_notice.text = "\n".join(messages)
+	_notice.visible = not messages.is_empty()
 	if items.size() != _palette.items.size():
 		var fit := _fit_to_props(items) if was_empty else {}
 		_set_items(items, action, fit)

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Dropping a folder keeps usable props and explains why scenes with incompatible roots or recursive level instances were skipped. Drops during a tab switch require an active layer.
+
 ## 1.0.1-rc2
 - Clear Layer followed by Undo restores drawing order among manually placed and brush-painted props.
 
