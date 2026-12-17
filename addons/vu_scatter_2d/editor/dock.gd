@@ -41,6 +41,7 @@ var _tut_done_label: Label
 var _tut_show_btn: Button
 var _tut_restart_btn: Button
 var _add_layer_btn: Button
+var _create_palette_btn: Button
 var _creating_scene := false
 var _example_btn: Button
 var _new_layer_btn: Button
@@ -106,27 +107,27 @@ func set_layer(layer: ScatterLayer2D) -> void:
 	_refresh_hint()
 	_add_layer_btn.visible = layer == null
 	_new_layer_btn.visible = layer != null
-	_content.visible = layer != null
 	_refresh_tutorial()
 
 
 func _on_layer_palette_changed() -> void:
 	if is_instance_valid(_layer):
+		if plugin != null:
+			plugin.cancel_palette_input()
 		_bind_palette(_layer.palette)
-		settings_changed.emit()
 
 
 func _bind_palette(p: ScatterPalette) -> void:
 	if _palette == p:
 		refresh()
 		return
-	if _palette != null and _palette.changed.is_connected(_queue_rebuild):
-		_palette.changed.disconnect(_queue_rebuild)
+	if _palette != null and _palette.changed.is_connected(_on_props_changed):
+		_palette.changed.disconnect(_on_props_changed)
 	_palette = p
 	if _notice != null:
 		_notice.visible = false
 	if _palette != null:
-		_palette.changed.connect(_queue_rebuild)
+		_palette.changed.connect(_on_props_changed)
 	refresh()
 
 
@@ -160,7 +161,9 @@ func refresh() -> void:
 	_refresh_tile_status()
 	_rebuild_items()
 	var has_items := _palette != null and not _palette.items.is_empty()
-	_example_btn.visible = not has_items and not _example_paths().is_empty()
+	_create_palette_btn.visible = is_instance_valid(_layer) and _palette == null
+	_content.visible = is_instance_valid(_layer) and _palette != null
+	_example_btn.visible = _palette != null and not has_items and not _example_paths().is_empty()
 	_items_header.visible = has_items
 	_refresh_tutorial()
 	settings_changed.emit() # keeps the toolbar's prop strip in sync
@@ -264,6 +267,11 @@ func _build_ui() -> void:
 	_add_layer_btn = _make_button("+ Add scatter layer",
 		"Adds a ScatterLayer2D node to the open scene (under the selected node) and selects it.", _add_layer)
 	_root.add_child(_add_layer_btn)
+	_create_palette_btn = _make_button("Create palette",
+		"Give this layer an empty palette. Existing painted props stay in place.", func():
+			if _palette == null and is_instance_valid(_layer) and _layer.palette == null:
+				_on_new_palette())
+	_root.add_child(_create_palette_btn)
 
 	_content = VBoxContainer.new()
 	_content.add_theme_constant_override(&"separation", roundi(4 * _es))
@@ -517,6 +525,8 @@ func _refresh_tutorial() -> void:
 		"props": is_instance_valid(_layer) and _palette != null and not _palette.get_active_items().is_empty(),
 	}
 	var hint := "" if live["props"] else inactive_prop_hint(_palette)
+	if live["layer"] and _palette == null:
+		hint = "Click Create palette to choose props for this layer."
 	if _items_header != null:
 		var legend := "Tick = use it · number = how often it appears" if Edition.allows(&"weights") else "Tick = use it"
 		_items_header.text = legend if hint.is_empty() else hint
@@ -845,8 +855,11 @@ func _add_color(parent: Control, label: String, prop: String) -> void:
 
 # ---------------------------------------------------------------- items
 
-# A nested resource edited in the Inspector signals independently of its palette.
-func _on_item_changed() -> void:
+# Both list replacements and nested prop edits can change the brush mid-drag.
+# Cancel immediately, even if rebuilding the rows must wait until the next frame.
+func _on_props_changed() -> void:
+	if plugin != null:
+		plugin.cancel_palette_input()
 	if not _writing_item:
 		_queue_rebuild()
 
@@ -865,7 +878,7 @@ func _sync_item_controls(item: ScatterItem, source: Control) -> void:
 
 func _rebuild_items() -> void:
 	for item: ScatterItem in _item_controls:
-		item.changed.disconnect(_on_item_changed)
+		item.changed.disconnect(_on_props_changed)
 	_item_controls.clear()
 	for c in _items_box.get_children():
 		_items_box.remove_child(c)
@@ -888,7 +901,7 @@ func _rebuild_items() -> void:
 			continue
 		if not _item_controls.has(item):
 			_item_controls[item] = []
-			item.changed.connect(_on_item_changed)
+			item.changed.connect(_on_props_changed)
 		_items_box.add_child(_make_item_row(item, i, limit >= 0 and i >= limit))
 
 

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Changing palettes or editing the prop list during a drag cancels the unfinished stroke. Earlier strokes stay in place.
+- Clearing a layer’s palette in the Inspector now shows Create palette. It restores the brush controls without removing painted props and supports Undo and Redo.
 - Brush input and shortcuts now ignore background scenes. Switching tabs mid-stroke rolls back unfinished changes if the original Undo history is no longer available.
 - Replacing the prop list updates the dock on Undo and Redo. Repeated clicks on Remove no longer delete the next prop before the list refreshes.
 - During a scene tab switch, the dock ignores edits, Clear layer and Lock props on the previous scene.

@@ -18,6 +18,7 @@ const REROLL_COLOR := Color(0.55, 0.7, 1.0)
 const PANEL_MENU_ITEM := "Show Vu Scatter panel" # Project > Tools
 
 var _toolbar: Toolbar
+var _editor_visible := false
 var _dock: Dock
 var _dock_wrapper: Control # EditorDock on 4.6+, else null
 var _layer: ScatterLayer2D
@@ -183,8 +184,9 @@ func _focus_dock() -> void:
 
 
 func _make_visible(visible: bool) -> void:
+	_editor_visible = visible
 	if _toolbar != null:
-		_toolbar.visible = visible
+		_toolbar.visible = visible and _palette() != null
 	if not visible:
 		_finish_layer_input()
 		_set_mode(Mode.NONE)
@@ -258,8 +260,11 @@ func _set_mode(mode: int) -> void:
 
 
 func _on_settings_changed() -> void:
+	if _toolbar == null:
+		return
 	var p := _palette()
-	if _toolbar != null and p != null:
+	_toolbar.visible = _editor_visible and p != null
+	if p != null:
 		_toolbar.set_radius(p.radius)
 		var active := p.get_active_items()
 		var hint := Dock.inactive_prop_hint(p) if active.is_empty() else ""
@@ -298,6 +303,12 @@ func _finish_layer_input() -> void:
 	_end_stroke()
 	_mouse_in_view = false
 	_picking_tile = false
+
+
+## A palette assignment can itself be inside Undo/Redo. Revert live edits
+## without opening a nested action or carrying the drag into the new brush.
+func cancel_palette_input() -> void:
+	_cancel_stroke()
 
 
 func _forward_canvas_gui_input(event: InputEvent) -> bool:
