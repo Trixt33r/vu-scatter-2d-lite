@@ -14,6 +14,8 @@ var _palette: ScatterPalette
 var _es := 1.0
 var _refreshing := false
 var _rebuild_queued := false
+var _item_controls := {} # ScatterItem -> controls across all rows using it
+var _writing_item := false
 
 var _root: VBoxContainer
 var _hint: Label
@@ -132,6 +134,8 @@ func _bind_palette(p: ScatterPalette) -> void:
 func refresh() -> void:
 	if _content == null:
 		return
+	# A direct refresh (including a palette switch) supersedes pending changes.
+	_rebuild_queued = false
 	_refreshing = true
 	for prop in _fields:
 		var c: Control = _fields[prop]
@@ -193,6 +197,8 @@ func _queue_rebuild() -> void:
 		return
 	_rebuild_queued = true
 	(func():
+		if not _rebuild_queued:
+			return
 		_rebuild_queued = false
 		if is_inside_tree():
 			refresh()
@@ -819,7 +825,28 @@ func _add_color(parent: Control, label: String, prop: String) -> void:
 
 # ---------------------------------------------------------------- items
 
+# A nested resource edited in the Inspector signals independently of its palette.
+func _on_item_changed() -> void:
+	if not _writing_item:
+		_queue_rebuild()
+
+
+# Keep the active control alive during a drag and mirror edits to shared rows
+# without firing their callbacks or recording another edit.
+func _sync_item_controls(item: ScatterItem, source: Control) -> void:
+	for control in _item_controls.get(item, []):
+		if control == source:
+			continue
+		if control is CheckBox:
+			control.set_pressed_no_signal(item.enabled)
+		elif control is EditorSpinSlider:
+			control.set_value_no_signal(item.weight)
+
+
 func _rebuild_items() -> void:
+	for item: ScatterItem in _item_controls:
+		item.changed.disconnect(_on_item_changed)
+	_item_controls.clear()
 	for c in _items_box.get_children():
 		_items_box.remove_child(c)
 		c.queue_free()
@@ -839,6 +866,9 @@ func _rebuild_items() -> void:
 			row.add_child(_remove_button(i))
 			_items_box.add_child(row)
 			continue
+		if not _item_controls.has(item):
+			_item_controls[item] = []
+			item.changed.connect(_on_item_changed)
 		_items_box.add_child(_make_item_row(item, i, limit >= 0 and i >= limit))
 
 
@@ -865,8 +895,12 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 	if not item.is_valid():
 		on.disabled = true
 		on.tooltip_text = "This slot has no image or scene. Assign one in the Inspector or remove the slot."
+	_item_controls[item].append(on)
 	on.toggled.connect(func(v: bool):
+		_writing_item = true
 		item.enabled = v
+		_writing_item = false
+		_sync_item_controls(item, on)
 		_refresh_tutorial()
 		_mark_dirty())
 	row.add_child(on)
@@ -897,8 +931,12 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 		w.hide_slider = true
 		w.tooltip_text = "How often this prop appears compared with the others. 2 = twice as often as a prop set to 1."
 		w.custom_minimum_size = Vector2(56, 0) * _es
+		_item_controls[item].append(w)
 		w.value_changed.connect(func(v: float):
+			_writing_item = true
 			item.weight = v
+			_writing_item = false
+			_sync_item_controls(item, w)
 			_mark_dirty())
 		row.add_child(w)
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Editing a prop in the Inspector now updates its preview, checkbox and brush hints, including after Undo and Redo. Rows that share a prop stay in sync.
 - Unticking the last prop updates the tutorial, painting hints and filtered erase guidance immediately. Reopening a palette with no active props shows how to enable a prop or make room for one.
 - Filtered erase follows the current image or linked scene after a move. Separate unsaved textures no longer match just because both paths are empty.
 - Empty prop slots now appear in the list. Remove one to free its slot, or use Undo to restore it.
