@@ -1,8 +1,12 @@
-# Vu Scatter 2D – User Guide
+# Vu Scatter 2D Lite 1.0.1-rc4 · User Guide
 
 Vu Scatter 2D lets you paint trees, rocks, grass, crates and any other props onto 2D levels with a brush, right in the Godot editor. You choose what to paint, how dense it is and how much each prop varies, then drag across your level. Every stroke can be undone in one step.
 
-Works with Godot **4.4, 4.5, 4.6 and 4.7**. Pure GDScript, so it works in the standard and .NET builds.
+This preview targets Godot 4.4.1 and 4.7. Try it on a copy of your project before using it in production. Lite includes the Forest demo and up to three props per layer. Features marked Pro require the paid edition.
+
+**Updating an existing project**
+
+Save your work, close Godot and back up the project. Move the old addons/vu_scatter_2d folder outside the project, then copy the new plugin folder into its place. Keep your own assets and existing demo files. Reopen Godot and check the version under How to update. If props are missing, close without saving and restore the backup.
 
 Open this guide any time with the **?** button at the top of the Vu Scatter panel. It's also in the plugin folder as `USER_GUIDE.pdf` and `USER_GUIDE.html`.
 
@@ -34,11 +38,11 @@ A fence running top to bottom: in a top-down game, add a **side piece** to the l
 
 ## 1. Install
 
-- **From the zip (itch.io, Fab):**
+- **From the ZIP:**
   1. In Godot, right-click `res://` in the **FileSystem** dock (bottom left) and pick **Open in File Manager**. This opens your project folder.
   2. Unzip the download into that folder (Windows: right-click the zip > **Extract All…**, pick the project folder, **Extract**). The folder now has an `addons` folder and a `demo` folder. If you already have an `addons` folder, the plugin goes in next to what's there.
   3. Go back to Godot and wait a few seconds while it loads the new files. Then turn the plugin on as in step 1 of the Quick start.
-- **Lite from the Godot Asset Library:** in Godot, open the **AssetLib** tab at the top, search for **Vu Scatter 2D Lite**, click **Download**, then **Install**. Then turn the plugin on as in step 1 of the Quick start.
+
 
 ## How do I…
 
@@ -199,7 +203,7 @@ Layers that use the same preset share it: changing a setting on one of them chan
 
 ## 8. Demo scenes
 
-Open them from `demo/`. Each one shows an **Empty** area on the left (or top) with the same props ready to go, next to a **Painted** version.
+Open the scenes in the demo folder. Lite includes Forest. The other demos require Pro.
 
 | Demo | Shows |
 | --- | --- |

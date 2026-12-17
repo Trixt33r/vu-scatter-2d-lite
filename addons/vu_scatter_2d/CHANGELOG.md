@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1-rc4 (preview)
 - The panel now shows the installed version and manual update steps for your edition.
 - Custom child nodes added to painted props now survive saving after you cancel an erase or undo Erase or Clear layer.
 - Pressing Undo while dragging now undoes the current stroke and leaves earlier strokes intact. Redo can restore that stroke.

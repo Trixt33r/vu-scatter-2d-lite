@@ -1,6 +1,6 @@
 # Vu Scatter 2D
 
-Brush-paint props onto 2D levels in the Godot 4 editor (4.4 to 4.7).
+Brush-paint props onto 2D levels in the Godot 4 editor.
 
 Quick start (works in an empty project):
 1. Project > Project Settings > Plugins: tick **Vu Scatter 2D**. The **Vu Scatter** panel opens on the right with a short Getting started list.
