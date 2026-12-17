@@ -297,6 +297,36 @@ func _has_canvas_target() -> bool:
 	return _toolbar != null and _toolbar.visible and _palette() != null and _layer_in_active_scene()
 
 
+# Run before the editor handles its history shortcuts. A live brush stroke
+# isn't in the scene history until release, so Undo would hit an older action.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed) or event.echo:
+		return
+	if not _stroking:
+		return
+	if not _has_canvas_target():
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return
+	if event.is_action_pressed("ui_undo", false, true):
+		# An empty stroke has no history entry. Protect the previous action.
+		if _stroke_nodes.is_empty():
+			get_viewport().set_input_as_handled()
+		_end_stroke()
+		return
+	elif event.is_action_pressed("ui_redo", false, true):
+		# Committing now would discard the redo branch.
+		var manager := get_undo_redo()
+		var history := manager.get_history_undo_redo(manager.get_object_history_id(_scene_root_of(_layer)))
+		if not history.has_redo():
+			return
+		_cancel_stroke()
+	else:
+		return
+	update_overlays()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if _toolbar != null and is_inside_tree():

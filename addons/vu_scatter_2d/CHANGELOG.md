@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Pressing Undo while dragging now undoes the current stroke and leaves earlier strokes intact. Redo can restore that stroke.
 - Switching tools, losing focus or missing a mouse release now ends the stroke. Undo removes the stroke in one step, and moving the pointer cannot keep painting or erasing.
 - Changing palettes or editing the prop list during a drag cancels the unfinished stroke. Earlier strokes stay in place.
 - Clearing a layer’s palette in the Inspector now shows Create palette. It restores the brush controls without removing painted props and supports Undo and Redo.
