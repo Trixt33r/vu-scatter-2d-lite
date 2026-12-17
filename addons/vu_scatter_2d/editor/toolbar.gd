@@ -34,6 +34,8 @@ var _hint_label: Label
 var _syncing := false
 var _mode: int = Mode.NONE
 var _has_props := false
+var _prop_hint := ""
+var _erase_only_palette := false
 
 const HINTS := {
 	Mode.NONE: "Click Paint (or press B) to start",
@@ -157,7 +159,9 @@ func set_mode(mode: int) -> void:
 
 
 ## Shows a thumbnail per prop the brush will paint, so it's clear what you're painting.
-func set_props(items: Array) -> void:
+func set_props(items: Array, prop_hint: String, erase_only_palette: bool) -> void:
+	_erase_only_palette = erase_only_palette
+	_prop_hint = prop_hint
 	for c in _props_strip.get_children():
 		_props_strip.remove_child(c)
 		c.queue_free()
@@ -182,9 +186,9 @@ func set_props(items: Array) -> void:
 		shown += 1
 	if items.is_empty():
 		var none := Label.new()
-		none.text = "none yet"
+		none.text = "none yet" if _prop_hint.is_empty() else "none active"
 		none.add_theme_color_override(&"font_color", Color(1.0, 0.55, 0.45))
-		none.tooltip_text = "Click \"Use example props\" in the Vu Scatter panel, or drag images or .tscn scenes into it."
+		none.tooltip_text = _prop_hint if not _prop_hint.is_empty() else "Click \"Use example props\" in the Vu Scatter panel, or drag images or .tscn scenes into it."
 		none.mouse_filter = Control.MOUSE_FILTER_PASS
 		_props_strip.add_child(none)
 	_update_hint()
@@ -193,8 +197,10 @@ func set_props(items: Array) -> void:
 func _update_hint() -> void:
 	if _hint_label == null:
 		return
-	if not _has_props and (_mode == Mode.PAINT or _mode == Mode.SINGLE or _mode == Mode.LINE or _mode == Mode.NONE):
-		_hint_label.text = "First pick what to paint in the Vu Scatter panel (right)"
+	if not _has_props and _mode == Mode.ERASE and _erase_only_palette:
+		_hint_label.text = _prop_hint if not _prop_hint.is_empty() else "Add a prop under What to paint to use filtered erase."
+	elif not _has_props and _mode in [Mode.PAINT, Mode.SINGLE, Mode.LINE, Mode.NONE]:
+		_hint_label.text = _prop_hint if not _prop_hint.is_empty() else "First pick what to paint in the Vu Scatter panel (right)"
 	elif _mode == Mode.LINE:
 		_hint_label.text = SHAPE_HINTS[shape] + " · Esc stops"
 	else:

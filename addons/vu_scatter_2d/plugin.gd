@@ -253,9 +253,12 @@ func _set_mode(mode: int) -> void:
 
 
 func _on_settings_changed() -> void:
-	if _toolbar != null and _palette() != null:
-		_toolbar.set_radius(_palette().radius)
-		_toolbar.set_props(_palette().get_active_items())
+	var p := _palette()
+	if _toolbar != null and p != null:
+		_toolbar.set_radius(p.radius)
+		var active := p.get_active_items()
+		var hint := Dock.inactive_prop_hint(p) if active.is_empty() else ""
+		_toolbar.set_props(active, hint, p.erase_only_palette)
 	update_overlays()
 
 
@@ -494,7 +497,7 @@ func _draw_tool_overlay(overlay: Control, es: float) -> void:
 	if p.get_active_items().is_empty() and (_mode == Mode.PAINT or _mode == Mode.SINGLE or _mode == Mode.LINE):
 		var font := overlay.get_theme_default_font()
 		overlay.draw_string(font, _mouse_screen + Vector2(12, -12) * es,
-			"Pick what to paint in the Vu Scatter panel first", HORIZONTAL_ALIGNMENT_LEFT, -1,
+			_toolbar.hint_text(), HORIZONTAL_ALIGNMENT_LEFT, -1,
 			roundi(14 * es), ERASE_COLOR)
 
 

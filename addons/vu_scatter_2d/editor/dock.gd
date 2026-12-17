@@ -270,7 +270,6 @@ func _build_ui() -> void:
 		"No art yet? Adds a few trees, bushes and rocks that come with the plugin, so you can try painting right away.", _use_example_props)
 	props.add_child(_example_btn)
 	_items_header = Label.new()
-	_items_header.text = "Tick = use it · number = how often it appears" if Edition.allows(&"weights") else "Tick = use it"
 	_items_header.modulate = Color(1, 1, 1, 0.6)
 	_items_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	props.add_child(_items_header)
@@ -426,7 +425,7 @@ func _build_tutorial() -> void:
 		var l := Label.new()
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(180, 0) * _es
-		l.set_meta(&"text", "%d. %s" % [n, step[1]])
+		l.set_meta(&"number", n)
 		box.add_child(l)
 		_tut_labels[step[0]] = l
 		n += 1
@@ -464,6 +463,21 @@ func _set_tutorial_hidden(hidden: bool) -> void:
 	_refresh_tutorial()
 
 
+## When nothing can be painted, only suggest actions available in this palette.
+static func inactive_prop_hint(palette: ScatterPalette) -> String:
+	if palette == null or palette.items.is_empty():
+		return "" # The example button is available for a new list.
+	var limit := Edition.max_items()
+	var count := palette.items.size() if limit < 0 else mini(limit, palette.items.size())
+	for i in count:
+		var item := palette.items[i]
+		if item != null and item.is_valid():
+			return "Tick a prop under What to paint in the Vu Scatter panel."
+	if limit >= 0 and count == limit:
+		return "Remove an empty slot in the first %d rows of What to paint." % limit
+	return "Drag an image or Node2D scene into What to paint."
+
+
 func _refresh_tutorial() -> void:
 	if _tut_panel == null:
 		return
@@ -476,12 +490,17 @@ func _refresh_tutorial() -> void:
 		"layer": is_instance_valid(_layer),
 		"props": is_instance_valid(_layer) and _palette != null and not _palette.get_active_items().is_empty(),
 	}
+	var hint := "" if live["props"] else inactive_prop_hint(_palette)
+	if _items_header != null:
+		var legend := "Tick = use it · number = how often it appears" if Edition.allows(&"weights") else "Tick = use it"
+		_items_header.text = legend if hint.is_empty() else hint
 	for step in TUTORIAL_STEPS:
 		if not _tut_labels.has(step[0]):
 			continue
 		var l: Label = _tut_labels[step[0]]
 		var done: bool = live.get(step[0], _progress.get(step[0], false))
-		l.text = ("✓ " if done else "") + String(l.get_meta(&"text"))
+		var instruction: String = hint if step[0] == "props" and not hint.is_empty() else step[1]
+		l.text = ("✓ " if done else "") + "%d. %s" % [l.get_meta(&"number"), instruction]
 		if done:
 			l.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.45))
 		elif not current_found:
@@ -843,8 +862,12 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 	var on := CheckBox.new()
 	on.button_pressed = item.enabled
 	on.tooltip_text = "Ticked = this prop gets painted. Untick to skip it without removing it."
+	if not item.is_valid():
+		on.disabled = true
+		on.tooltip_text = "This slot has no image or scene. Assign one in the Inspector or remove the slot."
 	on.toggled.connect(func(v: bool):
 		item.enabled = v
+		_refresh_tutorial()
 		_mark_dirty())
 	row.add_child(on)
 
@@ -863,6 +886,7 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 	if locked:
 		on.disabled = true
 		name_btn.tooltip_text = "Lite paints the first %d props only." % Edition.max_items()
+		on.tooltip_text = name_btn.tooltip_text
 		name_btn.modulate.a = 0.5
 	elif Edition.allows(&"weights"):
 		var w := EditorSpinSlider.new()

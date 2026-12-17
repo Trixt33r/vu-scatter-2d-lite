@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Unticking the last prop updates the tutorial, painting hints and filtered erase guidance immediately. Reopening a palette with no active props shows how to enable a prop or make room for one.
 - Filtered erase follows the current image or linked scene after a move. Separate unsaved textures no longer match just because both paths are empty.
 - Empty prop slots now appear in the list. Remove one to free its slot, or use Undo to restore it.
 - Dropping a folder keeps usable props and explains why scenes with incompatible roots or recursive level instances were skipped. Drops during a tab switch require an active layer.
