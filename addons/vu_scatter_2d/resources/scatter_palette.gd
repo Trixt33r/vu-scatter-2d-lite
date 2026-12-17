@@ -6,7 +6,10 @@ extends Resource
 const Edition := preload("res://addons/vu_scatter_2d/edition.gd")
 
 ## The props to paint. Easiest to edit in the Vu Scatter panel.
-@export var items: Array[ScatterItem] = []
+@export var items: Array[ScatterItem] = []:
+	set(value):
+		items = value
+		emit_changed()
 
 @export_group("Brush")
 ## Brush radius in pixels. Shortcut in the 2D view: [ and ].

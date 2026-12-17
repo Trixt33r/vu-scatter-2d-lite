@@ -177,6 +177,26 @@ func _get_field(key: String) -> Variant:
 	return v
 
 
+# During a tab switch, the previous layer can still be bound to this dock.
+# Editing it would record changes in the wrong scene's undo history.
+func _active_layer_root() -> Node:
+	var root := EditorInterface.get_edited_scene_root()
+	if root == null or not is_instance_valid(_layer) or (_layer != root and not root.is_ancestor_of(_layer)):
+		_notice.text = "Select a scatter layer in the active scene and try again."
+		_notice.visible = true
+		return null
+	return root
+
+
+func _can_edit_palette() -> bool:
+	if _refreshing or _palette == null:
+		return false
+	if _active_layer_root() == null:
+		_queue_rebuild() # Restore controls that changed before the signal fired.
+		return false
+	return true
+
+
 func _set_field(key: String, value: Variant) -> void:
 	var parts := key.split(":")
 	if parts.size() > 1:
@@ -668,7 +688,7 @@ func _add_number(parent: Control, label: String, prop: String, mn: float, mx: fl
 	s.allow_greater = true
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.value_changed.connect(func(v: float):
-		if _refreshing or _palette == null:
+		if not _can_edit_palette():
 			return
 		_set_field(prop, v)
 		_mark_dirty())
@@ -682,7 +702,7 @@ func _add_check(parent: Control, label: String, prop: String, tip := "") -> void
 	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c.text = label
 	c.toggled.connect(func(v: bool):
-		if _refreshing or _palette == null:
+		if not _can_edit_palette():
 			return
 		_set_field(prop, v)
 		_mark_dirty())
@@ -703,7 +723,7 @@ func _add_option(parent: Control, label: String, prop: String, options: Array, t
 	for i in options.size():
 		o.add_item(options[i], i)
 	o.item_selected.connect(func(i: int):
-		if _refreshing or _palette == null:
+		if not _can_edit_palette():
 			return
 		if prop == "mirror_mode" and _palette.mirror_mode == 0 and i != 0 and _palette.mirror_center == Vector2.ZERO and plugin != null:
 			_palette.mirror_center = plugin.view_center_local() # first time: line where you're looking
@@ -777,7 +797,7 @@ func _on_center_mirror() -> void:
 
 
 func _on_clear_layer() -> void:
-	if _layer == null:
+	if _active_layer_root() == null:
 		return
 	var props := _layer.get_painted_props()
 	if props.is_empty():
@@ -796,7 +816,7 @@ func _on_clear_layer() -> void:
 
 
 func _on_lock_props() -> void:
-	if plugin == null:
+	if plugin == null or _active_layer_root() == null:
 		return
 	var n: int = plugin.lock_painted_props()
 	_tools_status.text = ("Locked %d props: Erase and Clear layer leave them alone now." % n) if n > 0 else "Nothing to lock: this layer has no painted props."
@@ -814,7 +834,7 @@ func _add_color(parent: Control, label: String, prop: String) -> void:
 	l.tooltip_text = c.tooltip_text
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	c.color_changed.connect(func(v: Color):
-		if _refreshing or _palette == null:
+		if not _can_edit_palette():
 			return
 		_set_field(prop, v)
 		_mark_dirty())
@@ -863,13 +883,24 @@ func _rebuild_items() -> void:
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.tooltip_text = "Remove this empty slot to make room for another prop."
 			row.add_child(label)
-			row.add_child(_remove_button(i))
+			row.add_child(_remove_button(row, i, null))
 			_items_box.add_child(row)
 			continue
 		if not _item_controls.has(item):
 			_item_controls[item] = []
 			item.changed.connect(_on_item_changed)
 		_items_box.add_child(_make_item_row(item, i, limit >= 0 and i >= limit))
+
+
+# List refreshes are deferred. An old button can still fire after a removal,
+# a reorder, or a switch to another palette that shares the same item.
+func _can_edit_row(row: Control, index: int, item: ScatterItem) -> bool:
+	if row.get_parent() != _items_box or not _can_edit_palette():
+		return false
+	if _palette.items.size() != _items_box.get_child_count() or row.get_index() != index or _palette.items[index] != item:
+		_queue_rebuild()
+		return false
+	return true
 
 
 func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
@@ -897,6 +928,8 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 		on.tooltip_text = "This slot has no image or scene. Assign one in the Inspector or remove the slot."
 	_item_controls[item].append(on)
 	on.toggled.connect(func(v: bool):
+		if not _can_edit_row(row, index, item):
+			return
 		_writing_item = true
 		item.enabled = v
 		_writing_item = false
@@ -913,6 +946,8 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 	name_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_btn.tooltip_text = "Click to open this prop in the Inspector. There, open Per-prop overrides and turn on Override Settings to give it its own size, tilt, color…\nSelect the scatter layer in the Scene dock to come back here."
 	name_btn.pressed.connect(func():
+		if not _can_edit_row(row, index, item):
+			return
 		EditorInterface.edit_resource(item)
 		_show_inspector())
 	row.add_child(name_btn)
@@ -933,6 +968,8 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 		w.custom_minimum_size = Vector2(56, 0) * _es
 		_item_controls[item].append(w)
 		w.value_changed.connect(func(v: float):
+			if not _can_edit_row(row, index, item):
+				return
 			_writing_item = true
 			item.weight = v
 			_writing_item = false
@@ -940,16 +977,18 @@ func _make_item_row(item: ScatterItem, index: int, locked: bool) -> Control:
 			_mark_dirty())
 		row.add_child(w)
 
-	row.add_child(_remove_button(index))
+	row.add_child(_remove_button(row, index, item))
 	return row
 
 
-func _remove_button(index: int) -> Button:
+func _remove_button(row: Control, index: int, item: ScatterItem) -> Button:
 	var rm := Button.new()
 	rm.icon = get_theme_icon(&"Remove", &"EditorIcons")
 	rm.flat = true
 	rm.tooltip_text = "Remove this prop from the list (Ctrl+Z brings it back)."
-	rm.pressed.connect(_remove_item.bind(index))
+	rm.pressed.connect(func():
+		if _can_edit_row(row, index, item):
+			_remove_item(index))
 	return rm
 
 
@@ -983,9 +1022,7 @@ func _set_items(new_items: Array[ScatterItem], action: String, also := {}) -> vo
 		undo_redo.add_do_property(_palette, prop, also[prop])
 		undo_redo.add_undo_property(_palette, prop, _palette.get(prop))
 	undo_redo.add_do_property(_palette, &"items", new_items)
-	undo_redo.add_do_method(_palette, &"emit_changed")
 	undo_redo.add_undo_property(_palette, &"items", old_items)
-	undo_redo.add_undo_method(_palette, &"emit_changed")
 	undo_redo.commit_action()
 
 
@@ -1098,12 +1135,8 @@ func _add_paths(paths: PackedStringArray, action: String) -> void:
 	var bad_root := false
 	var recursive := false
 	var checked := {}
-	# The dock can briefly point at the previous tab during a scene switch.
-	# A drop then would use a different undo history from the target layer.
-	var root := EditorInterface.get_edited_scene_root()
-	if root == null or not is_instance_valid(_layer) or (_layer != root and not root.is_ancestor_of(_layer)):
-		_notice.text = "Select a scatter layer in the active scene and try again."
-		_notice.visible = true
+	var root := _active_layer_root()
+	if root == null:
 		return
 	var level := root.scene_file_path
 	for path in paths:
@@ -1191,7 +1224,7 @@ func _use_example_props() -> void:
 # ---------------------------------------------------------------- presets (Pro)
 
 func _assign_palette(p: ScatterPalette, action: String) -> void:
-	if _layer == null:
+	if _active_layer_root() == null:
 		return
 	undo_redo.create_action(action, UndoRedo.MERGE_DISABLE, _layer)
 	undo_redo.add_do_property(_layer, &"palette", p)
