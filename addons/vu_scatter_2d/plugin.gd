@@ -38,6 +38,7 @@ var _mouse_in_view := false
 var _stroking := false
 var _stroke_kind: int = Stroke.PAINT
 var _stroke_layer: ScatterLayer2D
+var _stroke_history_id: int
 var _stroke_nodes: Array[Node2D] = [] # added (paint), removed (erase) or touched (re-roll)
 var _erase_indices := {} # Index at removal. Reinsert in reverse removal order.
 var _stroke_old := {} # re-roll: node -> {scale, rotation, modulate} before the stroke
@@ -59,10 +60,14 @@ func _enter_tree() -> void:
 	_icon = load(ICON_PATH) if ResourceLoader.exists(ICON_PATH) else null
 	_toolbar = Toolbar.new()
 	_toolbar.visible = false
-	_toolbar.mode_changed.connect(_set_mode)
+	_toolbar.mode_changed.connect(func(mode: int):
+		if _has_canvas_target():
+			_set_mode(mode)
+		else:
+			_toolbar.set_mode(_mode))
 	_toolbar.hint_changed.connect(update_overlays)
 	_toolbar.tool_key.connect(func(e: InputEventKey):
-		if is_instance_valid(_layer) and _palette() != null and _tool_shortcut(e):
+		if _has_canvas_target() and _tool_shortcut(e):
 			_toolbar.get_viewport().set_input_as_handled())
 	add_control_to_container(CONTAINER_CANVAS_EDITOR_MENU, _toolbar)
 
@@ -138,12 +143,12 @@ func _handles(object: Object) -> bool:
 
 
 func _edit(object: Object) -> void:
-	if _stroking and object != _stroke_layer:
-		_end_stroke()
+	if object != _layer:
+		_finish_layer_input()
 	_layer = object as ScatterLayer2D
 	if _layer != null and not is_instance_valid(_godot_paint_btn):
 		_hook_godot_scene_paint()
-	if _layer != null and _layer.palette == null:
+	if _layer_in_active_scene() and _layer.palette == null:
 		# Fresh layer: give it a palette and Y-sort, like the spec's defaults.
 		_layer.palette = ScatterPalette.new()
 		_layer.y_sort_enabled = true
@@ -181,7 +186,7 @@ func _make_visible(visible: bool) -> void:
 	if _toolbar != null:
 		_toolbar.visible = visible
 	if not visible:
-		_end_stroke()
+		_finish_layer_input()
 		_set_mode(Mode.NONE)
 		if _dock != null:
 			_dock.set_layer(null)
@@ -276,8 +281,30 @@ func _palette() -> ScatterPalette:
 
 # ---------------------------------------------------------------- input
 
+# Selection notifications can lag behind a scene tab switch. Never interpret
+# the new canvas's coordinates or shortcuts against the old layer.
+func _layer_in_active_scene() -> bool:
+	var root := EditorInterface.get_edited_scene_root()
+	return is_instance_valid(_layer) and root != null and (root == _layer or root.is_ancestor_of(_layer))
+
+
+func _has_canvas_target() -> bool:
+	return _toolbar != null and _toolbar.visible and _palette() != null and _layer_in_active_scene()
+
+
+# Brush dabs already exist and belong in the original layer's undo history.
+# A preview or pending pick has made no edits and must not follow the selection.
+func _finish_layer_input() -> void:
+	_end_stroke()
+	_mouse_in_view = false
+	_picking_tile = false
+
+
 func _forward_canvas_gui_input(event: InputEvent) -> bool:
-	if _picking_tile and is_instance_valid(_layer) and _palette() != null:
+	if not _has_canvas_target():
+		_finish_layer_input()
+		return false
+	if _picking_tile:
 		if event is InputEventMouseMotion:
 			_mouse_screen = event.position
 			_mouse_in_view = true
@@ -291,9 +318,9 @@ func _forward_canvas_gui_input(event: InputEvent) -> bool:
 			_dock.tile_pick_done("")
 			update_overlays()
 			return true
-	if is_instance_valid(_layer) and _palette() != null and _tool_shortcut(event):
+	if _tool_shortcut(event):
 		return true
-	if not is_instance_valid(_layer) or _palette() == null or _mode == Mode.NONE:
+	if _mode == Mode.NONE:
 		return false
 
 	if event is InputEventMouseMotion:
@@ -455,7 +482,7 @@ func _draw_hint_bar(overlay: Control, es: float) -> void:
 
 
 func _forward_canvas_draw_over_viewport(overlay: Control) -> void:
-	if not is_instance_valid(_layer) or _palette() == null:
+	if not _has_canvas_target():
 		return
 	var es := EditorInterface.get_editor_scale()
 	if _picking_tile:
@@ -535,6 +562,7 @@ func _begin_stroke(kind: int) -> void:
 	_stroking = true
 	_stroke_kind = kind
 	_stroke_layer = _layer
+	_stroke_history_id = get_undo_redo().get_object_history_id(_scene_root_of(_layer))
 	_stroke_nodes.clear()
 	_stroke_old.clear()
 	_erase_indices.clear()
@@ -766,6 +794,12 @@ func lock_painted_props() -> int:
 func _end_stroke() -> void:
 	if not _stroking:
 		return
+	# Godot can switch tabs before it reports the selection change. A detached
+	# scene then resolves to the global history, where Undo cannot reach this stroke.
+	if is_instance_valid(_stroke_layer) and get_undo_redo().get_object_history_id(_scene_root_of(_stroke_layer)) != _stroke_history_id:
+		_cancel_stroke()
+		update_overlays()
+		return
 	_stroking = false
 	if is_instance_valid(_stroke_layer) and not _stroke_nodes.is_empty():
 		match _stroke_kind:
@@ -783,7 +817,7 @@ func _end_stroke() -> void:
 	update_overlays()
 
 
-## Throws away a stroke in progress (used when the plugin is disabled mid-drag).
+## Revert live changes when the plugin or the original history becomes unavailable.
 func _cancel_stroke() -> void:
 	if not _stroking:
 		return
@@ -806,6 +840,7 @@ func _cancel_stroke() -> void:
 	_stroke_nodes.clear()
 	_stroke_old.clear()
 	_erase_indices.clear()
+	_stroke_hash = null
 	_stroke_layer = null
 
 

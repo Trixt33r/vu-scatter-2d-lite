@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Brush input and shortcuts now ignore background scenes. Switching tabs mid-stroke rolls back unfinished changes if the original Undo history is no longer available.
 - Replacing the prop list updates the dock on Undo and Redo. Repeated clicks on Remove no longer delete the next prop before the list refreshes.
 - During a scene tab switch, the dock ignores edits, Clear layer and Lock props on the previous scene.
 - Editing a prop in the Inspector now updates its preview, checkbox and brush hints, including after Undo and Redo. Rows that share a prop stay in sync.
