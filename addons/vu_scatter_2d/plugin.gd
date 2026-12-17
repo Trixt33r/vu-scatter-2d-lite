@@ -233,7 +233,6 @@ func _hook_godot_scene_paint() -> void:
 
 func _on_godot_paint_toggled(on: bool) -> void:
 	if on and _mode != Mode.NONE:
-		_end_stroke()
 		_set_mode(Mode.NONE)
 
 
@@ -244,6 +243,7 @@ func _turn_off_godot_scene_paint() -> void:
 
 
 func _set_mode(mode: int) -> void:
+	_end_stroke()
 	if mode == Mode.REROLL and not Edition.allows(&"reroll"):
 		mode = Mode.NONE
 	if mode == Mode.LINE and not Edition.allows(&"line"):
@@ -297,8 +297,14 @@ func _has_canvas_target() -> bool:
 	return _toolbar != null and _toolbar.visible and _palette() != null and _layer_in_active_scene()
 
 
-# Brush dabs already exist and belong in the original layer's undo history.
-# A preview or pending pick has made no edits and must not follow the selection.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if _toolbar != null and is_inside_tree():
+			_end_stroke()
+			_mouse_in_view = false
+			update_overlays()
+
+
 func _finish_layer_input() -> void:
 	_end_stroke()
 	_mouse_in_view = false
@@ -315,6 +321,18 @@ func _forward_canvas_gui_input(event: InputEvent) -> bool:
 	if not _has_canvas_target():
 		_finish_layer_input()
 		return false
+	# A new press or motion without the left button means we missed a release.
+	if _stroking:
+		if event is InputEventMouseMotion and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_end_stroke()
+			update_overlays()
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.canceled:
+				_end_stroke()
+				update_overlays()
+				return false
+			if event.pressed:
+				_end_stroke()
 	if _picking_tile:
 		if event is InputEventMouseMotion:
 			_mouse_screen = event.position
@@ -409,7 +427,6 @@ func _forward_canvas_gui_input(event: InputEvent) -> bool:
 					update_overlays()
 					return true
 				if not k.echo:
-					_end_stroke()
 					_set_mode(Mode.NONE)
 					return true
 	return false
