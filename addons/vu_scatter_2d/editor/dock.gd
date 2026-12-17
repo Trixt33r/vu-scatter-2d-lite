@@ -26,6 +26,8 @@ var _drop_zone: Label
 var _fields := {} # property name -> control
 var _file_dialog: EditorFileDialog
 var _guide_btn: Button
+var _version_btn: Button
+var _update_help: VBoxContainer
 
 # Getting-started tutorial (steps tick off as the user does them).
 const TUTORIAL_STEPS := [
@@ -424,6 +426,35 @@ func _build_ui() -> void:
 		_palette_label.visible = false
 		_root.add_child(_palette_label) # in the tree, so it's freed with the panel
 
+	_build_update_help()
+
+
+func _build_update_help() -> void:
+	var cfg := ConfigFile.new()
+	var version := "unknown"
+	if cfg.load("res://addons/vu_scatter_2d/plugin.cfg") == OK:
+		version = str(cfg.get_value("plugin", "version", version))
+	_version_btn = Button.new()
+	_version_btn.text = "v%s  ·  How to update" % version
+	_version_btn.tooltip_text = "%s %s. Show or hide manual update steps. No automatic downloads." % [Edition.display_name(), version]
+	_version_btn.flat = true
+	_version_btn.toggle_mode = true
+	_root.add_child(_version_btn)
+	_update_help = VBoxContainer.new()
+	_update_help.hide()
+	_root.add_child(_update_help)
+	_version_btn.toggled.connect(_update_help.set_visible)
+	var steps := Label.new()
+	steps.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var download := "Use your itch.io purchase link for Pro." if Edition.is_pro() else "Download Lite under Download demo on itch.io."
+	steps.text = download + "\n1. Back up your project and close Godot.\n2. Replace only addons/vu_scatter_2d with the new folder. Keep your own assets and demo files.\n3. Reopen Godot and check the version here."
+	_update_help.add_child(steps)
+	var store := LinkButton.new()
+	store.text = "Vu Scatter 2D on itch.io ↗"
+	store.uri = "https://vustudio.itch.io/vu-scatter-2d"
+	store.tooltip_text = "Open the public product page in your browser to compare versions."
+	_update_help.add_child(store)
+
 
 # ---------------------------------------------------------------- tutorial
 
@@ -820,6 +851,8 @@ func _on_clear_layer() -> void:
 		undo_redo.add_undo_method(_layer, &"add_child", n)
 		undo_redo.add_undo_method(_layer, &"move_child", n, n.get_index())
 		undo_redo.add_undo_method(n, &"set_owner", root)
+		if n.get_child_count() > 0:
+			ScatterLayer2D.record_owner_undo(undo_redo, ScatterLayer2D.detached_owners(n))
 		undo_redo.add_undo_reference(n)
 	undo_redo.commit_action()
 	_tools_status.text = "Removed %d props. Ctrl+Z brings them back." % props.size()

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- The panel now shows the installed version and manual update steps for your edition.
+- Custom child nodes added to painted props now survive saving after you cancel an erase or undo Erase or Clear layer.
 - Pressing Undo while dragging now undoes the current stroke and leaves earlier strokes intact. Redo can restore that stroke.
 - Switching tools, losing focus or missing a mouse release now ends the stroke. Undo removes the stroke in one step, and moving the pointer cannot keep painting or erasing.
 - Changing palettes or editing the prop list during a drag cancels the unfinished stroke. Earlier strokes stay in place.

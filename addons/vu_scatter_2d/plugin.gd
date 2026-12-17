@@ -41,6 +41,7 @@ var _stroke_kind: int = Stroke.PAINT
 var _stroke_layer: ScatterLayer2D
 var _stroke_history_id: int
 var _stroke_nodes: Array[Node2D] = [] # added (paint), removed (erase) or touched (re-roll)
+var _erase_owners := {}
 var _erase_indices := {} # Index at removal. Reinsert in reverse removal order.
 var _stroke_old := {} # re-roll: node -> {scale, rotation, modulate} before the stroke
 var _stroke_hash: Sampler
@@ -624,6 +625,7 @@ func _begin_stroke(kind: int) -> void:
 	_stroke_nodes.clear()
 	_stroke_old.clear()
 	_erase_indices.clear()
+	_erase_owners.clear()
 	_stroke_hash = _build_hash(_layer)
 	_stroke_cell = _cell_size()
 	_last_dab = Vector2.INF
@@ -716,6 +718,8 @@ func _erase_dab(center: Vector2, p: ScatterPalette) -> void:
 		if _rng.randf() > p.erase_strength:
 			continue
 		_erase_indices[n] = n.get_index()
+		if n.get_child_count() > 0:
+			_erase_owners[n] = ScatterLayer2D.detached_owners(n)
 		_stroke_hash.remove(n)
 		_stroke_layer.remove_child(n)
 		_stroke_nodes.append(n)
@@ -870,6 +874,7 @@ func _end_stroke() -> void:
 	_stroke_nodes.clear()
 	_stroke_old.clear()
 	_erase_indices.clear()
+	_erase_owners.clear()
 	_stroke_hash = null
 	_stroke_layer = null
 	update_overlays()
@@ -889,6 +894,9 @@ func _cancel_stroke() -> void:
 					_stroke_layer.add_child(n)
 					_stroke_layer.move_child(n, _erase_indices[n])
 					n.owner = _scene_root_of(_stroke_layer)
+					if _erase_owners.has(n):
+						for child in _erase_owners[n]:
+							child.owner = _erase_owners[n][child]
 				Stroke.REROLL:
 					for prop in _stroke_old[n]:
 						n.set(prop, _stroke_old[n][prop])
@@ -898,6 +906,7 @@ func _cancel_stroke() -> void:
 	_stroke_nodes.clear()
 	_stroke_old.clear()
 	_erase_indices.clear()
+	_erase_owners.clear()
 	_stroke_hash = null
 	_stroke_layer = null
 
@@ -923,6 +932,8 @@ func _record_add_remove(nodes: Array[Node2D], layer: ScatterLayer2D, erase: bool
 			ur.add_undo_method(layer, &"add_child", restored)
 			ur.add_undo_method(layer, &"move_child", restored, _erase_indices[restored])
 			ur.add_undo_method(restored, &"set_owner", root)
+			if _erase_owners.has(restored):
+				ScatterLayer2D.record_owner_undo(ur, _erase_owners[restored])
 	ur.commit_action(false)
 
 
