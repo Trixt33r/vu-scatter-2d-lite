@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Filtered erase follows the current image or linked scene after a move. Separate unsaved textures no longer match just because both paths are empty.
 - Empty prop slots now appear in the list. Remove one to free its slot, or use Undo to restore it.
 - Dropping a folder keeps usable props and explains why scenes with incompatible roots or recursive level instances were skipped. Drops during a tab switch require an active layer.
 

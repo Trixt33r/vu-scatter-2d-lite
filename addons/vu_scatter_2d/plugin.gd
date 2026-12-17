@@ -591,14 +591,38 @@ func _snapped_points(_center: Vector2, _p: ScatterPalette, _need: int) -> Packed
 	return PackedVector2Array()
 
 
-func _erase_filter(p: ScatterPalette) -> PackedStringArray:
-	return p.get_active_source_paths() if p.erase_only_palette else PackedStringArray()
+## The paint marker proves brush ownership, but its path can go stale on move.
+## Use live links for matching. A scene rooted at a Sprite2D is still a scene.
+static func _prop_key(node: Node2D) -> Variant:
+	if not node.scene_file_path.is_empty():
+		return node.scene_file_path
+	if node is Sprite2D and node.texture != null and not node.has_meta(&"_vu_scatter_base"):
+		return _source_key(node.texture)
+	return null
+
+
+static func _source_key(source: Resource) -> Variant:
+	# Distinct embedded textures can both have empty paths before the first save.
+	if source.resource_path.is_empty():
+		return source
+	return source.resource_path
+
+
+static func _source_items(items: Array[ScatterItem]) -> Dictionary:
+	var result := {}
+	for item in items:
+		if item == null or not item.is_valid():
+			continue
+		var key = _source_key(item.get_source())
+		if not result.has(key):
+			result[key] = item
+	return result
 
 
 func _erase_dab(center: Vector2, p: ScatterPalette) -> void:
-	var only := _erase_filter(p)
+	var only := _source_items(p.get_active_items()) if p.erase_only_palette else {}
 	for n in _stroke_hash.query_circle(center, p.radius):
-		if p.erase_only_palette and not only.has(String(n.get_meta(ScatterLayer2D.PAINTED_META, ""))):
+		if p.erase_only_palette and not only.has(_prop_key(n)):
 			continue
 		if _rng.randf() > p.erase_strength:
 			continue
