@@ -77,9 +77,18 @@ func _process(delta: float) -> void:
 		return
 	_stats_timer = 0.5
 	_refresh_hint()
-	var n := _layer.get_painted_props().size() if is_instance_valid(_layer) else 0
-	_stats.text = "Painted on this layer: %d props" % n
-	_stats.visible = n > 0
+	var local_count := 0
+	var source_count := 0
+	if is_instance_valid(_layer):
+		local_count = _layer.get_local_painted_props().size()
+		source_count = _layer.get_painted_props().size() - local_count
+	_stats.visible = local_count + source_count > 0
+	if source_count > 0:
+		_stats.text = "%d local · %d from source" % [local_count, source_count]
+		_stats.tooltip_text = "Only local props can be changed here. Open the source scene to edit its props."
+	else:
+		_stats.text = "Painted on this layer: %d props" % local_count
+		_stats.tooltip_text = "How many props the brush has painted on the selected layer."
 
 
 func _init() -> void:
@@ -397,8 +406,8 @@ func _build_ui() -> void:
 	_add_check(adv, "Erase only the props listed above", "erase_only_palette", "Erase only removes props that are ticked in the list above. Untick the trees to erase just the grass.")
 	_add_number(adv, "Random seed", "random_seed", 0, 2147483647, 1, "0 = new randomness every stroke. Any other number repeats the same result.")
 	var arow := HBoxContainer.new()
-	arow.add_child(_make_button("Clear layer", "Removes every prop the brush painted on this layer. Ctrl+Z brings them back.", _on_clear_layer))
-	arow.add_child(_make_button("Lock props", "Turns this layer's painted props into ordinary nodes: Erase and Clear layer won't remove them anymore. Use it when a patch is finished. Ctrl+Z undoes.", _on_lock_props))
+	arow.add_child(_make_button("Clear layer", "Removes local painted props. Source scene props stay in place. Ctrl+Z brings local props back.", _on_clear_layer))
+	arow.add_child(_make_button("Lock props", "Protect local props from Erase and Clear layer. Ctrl+Z makes them editable again.", _on_lock_props))
 	adv.add_child(arow)
 	_tools_status = Label.new()
 	_tools_status.modulate = Color(1, 1, 1, 0.7)
@@ -840,11 +849,11 @@ func _on_center_mirror() -> void:
 func _on_clear_layer() -> void:
 	if _active_layer_root() == null:
 		return
-	var props := _layer.get_painted_props()
+	var props := _layer.get_local_painted_props()
 	if props.is_empty():
-		_tools_status.text = "Nothing to clear: this layer has no painted props."
+		_tools_status.text = "No local props to clear."
 		return
-	var root := _layer.owner if _layer.owner != null else _layer
+	var root := ScatterLayer2D.scene_root_for(_layer)
 	undo_redo.create_action("Clear scatter layer", UndoRedo.MERGE_DISABLE, root)
 	for n in props:
 		undo_redo.add_do_method(_layer, &"remove_child", n)
@@ -862,7 +871,7 @@ func _on_lock_props() -> void:
 	if plugin == null or _active_layer_root() == null:
 		return
 	var n: int = plugin.lock_painted_props()
-	_tools_status.text = ("Locked %d props: Erase and Clear layer leave them alone now." % n) if n > 0 else "Nothing to lock: this layer has no painted props."
+	_tools_status.text = ("Locked %d props: Erase and Clear layer leave them alone now." % n) if n > 0 else "No local props to lock."
 
 
 func _add_color(parent: Control, label: String, prop: String) -> void:

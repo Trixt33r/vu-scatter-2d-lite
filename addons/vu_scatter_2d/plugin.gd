@@ -276,9 +276,7 @@ func _on_settings_changed() -> void:
 ## The root of the scene the layer belongs to. Painted props are owned by it,
 ## whichever scene tab happens to be active.
 static func _scene_root_of(layer: Node) -> Node:
-	if layer.owner != null:
-		return layer.owner
-	return layer
+	return ScatterLayer2D.scene_root_for(layer)
 
 
 func _palette() -> ScatterPalette:
@@ -609,10 +607,11 @@ func _seed_rng() -> void:
 		_rng.randomize()
 
 
-func _build_hash(layer: ScatterLayer2D) -> Sampler:
+func _build_hash(layer: ScatterLayer2D, local_only := false) -> Sampler:
 	var p := layer.palette
 	var h := Sampler.new(maxf(p.min_spacing, p.radius * 0.25))
-	for n in layer.get_painted_props():
+	var props := layer.get_local_painted_props() if local_only else layer.get_painted_props()
+	for n in props:
 		h.insert(n)
 	return h
 
@@ -626,7 +625,7 @@ func _begin_stroke(kind: int) -> void:
 	_stroke_old.clear()
 	_erase_indices.clear()
 	_erase_owners.clear()
-	_stroke_hash = _build_hash(_layer)
+	_stroke_hash = _build_hash(_layer, kind != Stroke.PAINT)
 	_stroke_cell = _cell_size()
 	_last_dab = Vector2.INF
 	_seed_rng()
@@ -712,7 +711,10 @@ static func _source_items(items: Array[ScatterItem]) -> Dictionary:
 
 func _erase_dab(center: Vector2, p: ScatterPalette) -> void:
 	var only := _source_items(p.get_active_items()) if p.erase_only_palette else {}
+	var local_root := _scene_root_of(_stroke_layer)
 	for n in _stroke_hash.query_circle(center, p.radius):
+		if n.owner != local_root:
+			continue
 		if p.erase_only_palette and not only.has(_prop_key(n)):
 			continue
 		if _rng.randf() > p.erase_strength:
@@ -841,7 +843,7 @@ func has_tilemap() -> bool:
 func lock_painted_props() -> int:
 	if not is_instance_valid(_layer):
 		return 0
-	var props := _layer.get_painted_props()
+	var props := _layer.get_local_painted_props()
 	if props.is_empty():
 		return 0
 	var ur := get_undo_redo()

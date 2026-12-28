@@ -1,12 +1,12 @@
-# Vu Scatter 2D Lite 1.0.1-rc4 · User Guide
+# Vu Scatter 2D Lite 1.0.3 · User Guide
 
 Vu Scatter 2D lets you paint trees, rocks, grass, crates and any other props onto 2D levels with a brush, right in the Godot editor. You choose what to paint, how dense it is and how much each prop varies, then drag across your level. Every stroke can be undone in one step.
 
-This preview targets Godot 4.4.1 and 4.7. Try it on a copy of your project before using it in production. Lite includes the Forest demo and up to three props per layer. Features marked Pro require the paid edition.
+This version targets Godot 4.4.1 and 4.7. Try it on a copy of your project before using it in production. Lite includes the Forest demo and up to three props per layer. Features marked Pro require the paid edition.
 
 **Updating an existing project**
 
-Save your work, close Godot and back up the project. Move the old addons/vu_scatter_2d folder outside the project, then copy the new plugin folder into its place. Keep your own assets and existing demo files. Reopen Godot and check the version under How to update. If props are missing, close without saving and restore the backup.
+Save your work, close Godot and back up the project. Move the old addons/vu_scatter_2d folder outside the project, then copy the new plugin folder into its place. Keep your own assets and existing demo files. To try new demos, copy both the addons and demo folders from the ZIP into a separate empty project and enable Vu Scatter there. Reopen Godot and check the version under How to update. If props are missing, close without saving and restore the backup.
 
 Open this guide any time with the **?** button at the top of the Vu Scatter panel. It's also in the plugin folder as `USER_GUIDE.pdf` and `USER_GUIDE.html`.
 
@@ -64,7 +64,7 @@ A fence running top to bottom: in a top-down game, add a **side piece** to the l
 
 ## 2. Try the demos
 
-**Pro: start with the feature tour.** Open `demo/tour/tour.tscn`. Each row shows one feature: a finished **Example** on the left and an empty **Try it here** area on the right with the props already set up. Select the row's layer under **Try** in the Scene dock and follow the steps written above it.
+**Pro: start with the feature tour.** Open `demo/tour/tour.tscn`. Each row shows one feature: a finished **Example** on the left and an empty **Try it here** area on the right with the props already set up. In the Scene dock, expand the numbered row and select the layer named in its instructions. For example, expand 1_Line and select Fences.
 
 Open `demo/forest/forest.tscn`. The left side is empty and the right side is already painted. In the Scene dock, select **Empty > Trees**, click **Paint** and drag on the left side. Then select **Empty > GroundCover** and paint grass. Press F6 to run the scene.
 
@@ -177,7 +177,7 @@ Lite holds up to 3 props and picks them evenly.
 | Erase strength | 1 removes everything under the brush; 0.3 thins it out. |
 | Erase only the props listed above | Removes only props that are ticked in the list (untick the trees to erase just the grass). |
 | Random seed | 0 gives new randomness every stroke. Any other number repeats the same result. |
-| Clear layer | Removes every painted prop on this layer (Ctrl+Z brings them back). |
+| Clear layer | Removes local painted props on this layer (Ctrl+Z brings them back). |
 | Lock props | Turns the painted props into normal nodes: Erase, Shuffle and Clear layer leave them alone from then on. Use it when a patch is finished. Ctrl+Z undoes it. |
 
 The panel also shows how many props are painted on the selected layer.
@@ -196,6 +196,7 @@ Layers that use the same preset share it: changing a setting on one of them chan
 
 ## 7. What gets saved
 
+- In inherited scenes and instances with editable children, new props belong to the current level. Source props count toward spacing. Erase, Clear layer and Lock props affect local props only. Open the base scene to change its props.
 - Painted props are ordinary child nodes of the ScatterLayer2D. Scene props stay linked instances, so editing `tree.tscn` updates every painted tree.
 - Each painted prop carries a small `vu_scatter` metadata entry (the source file path). That's how Erase and Shuffle know which nodes the brush made.
 - Nothing from the plugin runs in your game. You can even disable the plugin and the scene still loads and plays.
@@ -207,13 +208,15 @@ Open the scenes in the demo folder. Lite includes Forest. The other demos requir
 
 | Demo | Shows |
 | --- | --- |
+| `demo/terrain/terrain.tscn` (Pro) | Select Flowers to compare both grass banks. |
+| `demo/keep_clear/keep_clear.tscn` (Pro) | Select Trees to paint around the road and pond. |
 | `demo/forest/forest.tscn` | Two layers (trees + ground cover), weighted props, bottom-edge anchor, mirror, color variation, Y-sort, scene props with collisions. |
 | `demo/side_scroller/side_scroller.tscn` (Pro) | Painting along a ground line with a small brush, background layer with tint and lower z-index. |
 | `demo/town/town.tscn` (Pro) | Grid snap using the TileSet cell size, weighted crates/barrels/pots, torches placed with Place one. |
 | `demo/fences/fences.tscn` (Pro) | How to place a fence: across, top to bottom and a fenced yard, with guide lines showing where to drag. |
 | `demo/tour/tour.tscn` (Pro) | One row per feature: fences (Line), a yard (Rectangle), a stone circle, a hedge spiral, an orchard (Grid), a meadow (Fill area), plants only on grass tiles, and a mirrored garden. |
 
-To try one: open it, select a layer under **Empty** (e.g. `Empty/Trees`), click **Paint** and drag. Run the scene (F6) to see it in game.
+To paint, select Empty/Trees in Forest, Empty/Foreground in Side-scroller or Empty/Props in Town. Press B and drag. For the other demos, follow the instructions in the scene.
 
 ## 9. Lite vs Pro
 
@@ -230,7 +233,7 @@ To try one: open it, select a layer under **Empty** (e.g. `Empty/Trees`), click 
 | Mirror painting, only on my TileMap | – | ✓ |
 | Clear layer, lock props | ✓ | ✓ |
 | Getting started list, example props, this guide | ✓ | ✓ |
-| Demo scenes | Forest | Forest, Side-scroller, Town, Feature tour, Fences |
+| Demo scenes | Forest | Forest, Side-scroller, Town, Feature tour, Fences, Terrain, Keep Clear |
 
 Scenes made with Lite open unchanged in Pro. In Lite, the Forest demo looks the same, but painting more there uses the Lite rules: the first 3 props of a layer, picked evenly, with no flip or color.
 

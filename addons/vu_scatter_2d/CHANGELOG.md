@@ -1,6 +1,16 @@
 # Changelog
 
-## 1.0.1-rc4 (preview)
+## 1.0.3
+- Erase, Clear layer and Lock props now leave inherited props in the base scene. Local props stay editable, and source props still count toward spacing.
+- Save and reopen a derived level without losing position overrides or children attached to inherited props.
+- Open the base scene to change its props. Back up your project before updating. This patch cannot restore edits lost in earlier saves.
+
+## 1.0.2
+- Save newly painted props and their children in the active level when painting inside an editable instance.
+- Keep props from the source scene separate from local edits. The panel shows both counts.
+- Open the original scene to edit its existing props. Back up your project before updating. This change cannot restore nodes missing from earlier saves.
+
+## 1.0.1
 - The panel now shows the installed version and manual update steps for your edition.
 - Custom child nodes added to painted props now survive saving after you cancel an erase or undo Erase or Clear layer.
 - Pressing Undo while dragging now undoes the current stroke and leaves earlier strokes intact. Redo can restore that stroke.
