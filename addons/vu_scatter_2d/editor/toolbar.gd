@@ -30,6 +30,7 @@ var _group := ButtonGroup.new()
 var _buttons := {} # Mode -> Button
 var _radius_label: Label
 var _props_strip: HBoxContainer
+var _strip_title: Label
 var _hint_label: Label
 var _syncing := false
 var _mode: int = Mode.NONE
@@ -38,8 +39,8 @@ var _prop_hint := ""
 var _erase_only_palette := false
 
 const HINTS := {
-	Mode.NONE: "Click Paint (or press B) to start",
-	Mode.PAINT: "Drag to paint · Shift+drag erases · [ ] brush size · Esc stops",
+	Mode.NONE: "Paint is off · B to paint · P to place one",
+	Mode.PAINT: "Paint is on · Drag to paint · Shift+drag erases · [ ] brush size · Esc stops",
 	Mode.ERASE: "Drag to erase painted props · Esc stops",
 	Mode.SINGLE: "Click to place one prop · Esc stops",
 	Mode.REROLL: "Drag over props to shuffle their look · Esc stops",
@@ -50,7 +51,7 @@ const HINTS := {
 func _init() -> void:
 	_group.allow_unpress = true
 	add_child(VSeparator.new())
-	_add_button(Mode.PAINT, "Paint", "Paint props with the brush (left drag). Shortcut: B\nShift + drag erases. [ and ] resize. Esc stops.")
+	_add_button(Mode.PAINT, "Paint", "Drag to paint. B starts Paint. Click Stop painting or press Esc to stop.\nShift + drag erases. [ and ] resize.")
 	_add_button(Mode.ERASE, "Erase", "Erase painted props under the brush (left drag). Only removes props the brush made.\nShortcut: E (while a Vu Scatter tool is on). Esc stops.")
 	_add_button(Mode.SINGLE, "Place one", "Place exactly one prop where you click, e.g. a sign or a torch.\nShortcut: P. Esc stops.")
 	if Edition.allows(&"line"):
@@ -82,11 +83,9 @@ func _init() -> void:
 	_radius_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_radius_label)
 	add_child(VSeparator.new())
-	var painting := Label.new()
-	painting.text = "Painting:"
-	painting.tooltip_text = "The props this layer paints: the ticked ones in the Vu Scatter panel. Hover a picture for its name."
-	painting.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(painting)
+	_strip_title = Label.new()
+	_strip_title.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_strip_title)
 	_props_strip = HBoxContainer.new()
 	_props_strip.add_theme_constant_override(&"separation", 2)
 	add_child(_props_strip)
@@ -112,6 +111,14 @@ func _shortcut_input(event: InputEvent) -> void:
 		if focus is LineEdit or focus is TextEdit:
 			return # typing a name or a script: not a shortcut
 		tool_key.emit(event)
+
+
+func _ready() -> void:
+	# Reserve the longer caption so tools stay in place when Paint switches on.
+	var paint: Button = _buttons[Mode.PAINT]
+	paint.text = "Stop painting"
+	paint.custom_minimum_size.x = paint.get_minimum_size().x
+	paint.text = "Stop painting" if _mode == Mode.PAINT else "Paint"
 
 
 func _add_button(mode: Mode, text: String, tip: String) -> void:
@@ -155,6 +162,7 @@ func set_mode(mode: int) -> void:
 		_buttons[m].button_pressed = (m == mode)
 	_syncing = false
 	_mode = mode
+	_buttons[Mode.PAINT].text = "Stop painting" if mode == Mode.PAINT else "Paint"
 	_update_hint()
 
 
@@ -197,10 +205,23 @@ func set_props(items: Array, prop_hint: String, erase_only_palette: bool) -> voi
 func _update_hint() -> void:
 	if _hint_label == null:
 		return
+	var erase := _mode == Mode.ERASE
+	if erase and _erase_only_palette:
+		_strip_title.text = "Erase ticked"
+		_strip_title.tooltip_text = "Only ticked types can be erased."
+	elif erase:
+		_strip_title.text = "Erase all types"
+		_strip_title.tooltip_text = "All local painted types can be erased, even unticked ones."
+	else:
+		_strip_title.text = "Painting:"
+		_strip_title.tooltip_text = "Ticked props in the Vu Scatter panel. Hover a picture for its name."
+	_props_strip.visible = not erase or _erase_only_palette
 	if not _has_props and _mode == Mode.ERASE and _erase_only_palette:
 		_hint_label.text = _prop_hint if not _prop_hint.is_empty() else "Add a prop under What to paint to use filtered erase."
 	elif not _has_props and _mode in [Mode.PAINT, Mode.SINGLE, Mode.LINE, Mode.NONE]:
 		_hint_label.text = _prop_hint if not _prop_hint.is_empty() else "First pick what to paint in the Vu Scatter panel (right)"
+	elif _mode == Mode.ERASE and _erase_only_palette:
+		_hint_label.text = "Drag to erase only ticked props · Esc stops"
 	elif _mode == Mode.LINE:
 		_hint_label.text = SHAPE_HINTS[shape] + " · Esc stops"
 	else:

@@ -1,12 +1,17 @@
-# Vu Scatter 2D
+# Vu Scatter 2D Lite 1.0.4-rc3
 
 Brush-paint props onto 2D levels in the Godot 4 editor.
 
 Quick start (works in an empty project):
 1. Project > Project Settings > Plugins: tick **Vu Scatter 2D**. The **Vu Scatter** panel opens on the right with a short Getting started list.
 2. Click **+ Add scatter layer**. With no scene open, it makes a 2D scene (`level.tscn`) for you.
-3. Click **Use example props** (trees, bushes, rocks that come with the plugin), or drag your own images in.
-4. Drag over the 2D view to paint. Shift + drag erases, Ctrl+Z undoes.
+3. Click **Use example props** to load trees, bushes and rocks. **Paint** turns on immediately. When the button says **Stop painting**, you can start dragging. Click it or press **Esc** to stop.
+4. Drag in the 2D view to paint. Press **P** for **Place one** and click once. Press **B** to resume painting. Shift-drag erases. Ctrl+Z undoes the last edit. Save your scene with Ctrl+S.
+5. Hover the painted count under the prop list to check the local mix. To erase just one type, tick only that type and enable **Erase only ticked props** under **Erasing & more**.
+
+**Restart checklist** resets only the Getting started steps. Your layer, props and current tool stay as they are.
+
+Paint the foreground first. Select that layer and click **+ Layer behind** to add ground cover behind it. To change the order, drag the sibling layers in the Scene dock.
 
 For your own props, drag images or scenes with a **Node2D** root into the panel. You can drop a whole folder. The panel skips incompatible scenes and scenes that would put the open level inside itself.
 

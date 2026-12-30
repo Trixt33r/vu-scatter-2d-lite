@@ -257,6 +257,8 @@ func _set_mode(mode: int) -> void:
 	_mode = mode
 	if _toolbar != null:
 		_toolbar.set_mode(mode)
+	if _dock != null:
+		_dock.set_tutorial_mode(mode)
 	update_overlays()
 
 

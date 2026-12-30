@@ -7,6 +7,8 @@ signal settings_changed
 
 const Edition := preload("res://addons/vu_scatter_2d/edition.gd")
 
+const Toolbar := preload("res://addons/vu_scatter_2d/editor/toolbar.gd")
+
 var undo_redo: EditorUndoRedoManager
 
 var _layer: ScatterLayer2D
@@ -33,10 +35,11 @@ var _update_help: VBoxContainer
 const TUTORIAL_STEPS := [
 	["layer", "Click \"+ Add scatter layer\"."],
 	["props", "Click \"Use example props\", or drag your own images in below."],
-	["painted", "Drag over your level to paint."],
-	["erased", "Shift + drag erases. Ctrl+Z undoes."],
+	["painted", "Drag with Paint (B) or click with Place one (P)."],
+	["erased", "Drag with Erase, or Shift-drag in Paint."],
 	["shape", "Straight rows (fences, walls): press U and drag. It snaps straight."], # Pro only
 ]
+var _tutorial_mode := Toolbar.Mode.NONE
 var _tut_panel: PanelContainer
 var _tut_labels := {} # step key -> Label
 var _tut_done_label: Label
@@ -55,6 +58,8 @@ var _tile_icon: TextureRect
 var _tools_status: Label
 var _stats: Label
 var _stats_timer := 0.0
+var _lock_history: UndoRedo
+var _last_children := -1
 var _items_header: Label
 
 ## Asks the plugin to switch to Paint (after the first props are added).
@@ -73,8 +78,14 @@ var _progress := {} # step key -> true, saved per project
 
 func _process(delta: float) -> void:
 	_stats_timer -= delta
-	if _stats_timer > 0.0 or _stats == null or not is_visible_in_tree():
+	if _stats == null or not is_visible_in_tree():
 		return
+	# Refresh on the next frame after an edit. Avoid rescanning the whole
+	# layer on every mouse motion during a stroke.
+	var count := _layer.get_child_count() if is_instance_valid(_layer) else 0
+	if _stats_timer > 0.0 and (count == _last_children or (plugin != null and plugin._stroking)):
+		return
+	_last_children = count
 	_stats_timer = 0.5
 	_refresh_hint()
 	var local_count := 0
@@ -87,8 +98,33 @@ func _process(delta: float) -> void:
 		_stats.text = "%d local · %d from source" % [local_count, source_count]
 		_stats.tooltip_text = "Only local props can be changed here. Open the source scene to edit its props."
 	else:
-		_stats.text = "Painted on this layer: %d props" % local_count
-		_stats.tooltip_text = "How many props the brush has painted on the selected layer."
+		_stats.text = "Painted on this layer: %d %s · Hover for mix" % [local_count, "prop" if local_count == 1 else "props"]
+		_stats.tooltip_text = "Painted props on this layer. Locked props are excluded."
+	if _stats.visible and _stats.get_global_rect().has_point(_stats.get_global_mouse_position()):
+		_show_prop_counts()
+
+
+# Only calculate the breakdown on demand. Use the same live sources as Erase.
+func _show_prop_counts() -> void:
+	if not is_instance_valid(_layer) or plugin == null:
+		return
+	var counts := {}
+	var props := _layer.get_local_painted_props()
+	for prop in props:
+		var key = plugin._prop_key(prop)
+		var label := str(key).trim_prefix("res://") if key is String else "Embedded or missing source"
+		counts[label] = counts.get(label, 0) + 1
+	var lines := PackedStringArray(["Local painted props (excludes locked props)"])
+	for label in counts:
+		if lines.size() > 12:
+			lines.append("… and %d more types" % (counts.size() - 12))
+			break
+		lines.append("%s  × %d" % [label, counts[label]])
+	if counts.is_empty():
+		lines.append("None")
+	if props.size() < _layer.get_painted_props().size():
+		lines.append("Open the source scene to edit inherited props.")
+	_stats.tooltip_text = "\n".join(lines)
 
 
 func _init() -> void:
@@ -100,12 +136,27 @@ func _ready() -> void:
 	_es = EditorInterface.get_editor_scale()
 	custom_minimum_size = Vector2(180, 200) * _es
 	_build_ui()
+	if undo_redo != null and not undo_redo.version_changed.is_connected(_history_changed):
+		undo_redo.version_changed.connect(_history_changed)
 	set_layer(null)
+
+
+func _history_changed() -> void:
+	_stats_timer = 0.0
+	if _tools_status != null:
+		_tools_status.text = ""
 
 
 # ---------------------------------------------------------------- binding
 
 func set_layer(layer: ScatterLayer2D) -> void:
+	if layer != _layer:
+		if is_instance_valid(_lock_history) and _lock_history.version_changed.is_connected(_history_changed):
+			_lock_history.version_changed.disconnect(_history_changed)
+		_lock_history = null
+		_history_changed()
+		if _stats != null:
+			_stats.hide()
 	if is_instance_valid(_layer) and _layer.palette_changed.is_connected(_on_layer_palette_changed):
 		_layer.palette_changed.disconnect(_on_layer_palette_changed)
 	_layer = layer
@@ -118,6 +169,10 @@ func set_layer(layer: ScatterLayer2D) -> void:
 	_refresh_hint()
 	_add_layer_btn.visible = layer == null
 	_new_layer_btn.visible = layer != null
+	if layer != null:
+		var is_root := layer == EditorInterface.get_edited_scene_root()
+		_new_layer_btn.text = "+ Child layer" if is_root else "+ Layer behind"
+		_new_layer_btn.tooltip_text = "Add a layer inside this scene root." if is_root else "Draw behind the selected layer. For a foreground tree with bushes behind, place the tree first. Drag layers in the Scene dock to reorder."
 	_refresh_tutorial()
 
 
@@ -257,12 +312,12 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override(&"font_size", roundi(15 * _es))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
-	_tut_show_btn = _make_button("Tutorial", "Show the getting-started steps again.", func(): _set_tutorial_hidden(false))
+	_tut_show_btn = _make_button("Tutorial", "Reopen Getting started. Your completed steps are saved.", func(): _set_tutorial_hidden(false))
 	_tut_show_btn.flat = true
 	_guide_btn = _make_button("?", "User guide: opens the full guide (with pictures) in your web browser.", _open_guide)
 	_guide_btn.flat = true
-	_new_layer_btn = _make_button("+ New layer",
-		"Adds another layer that draws behind this one, e.g. trees here, grass on the new layer. Drag layers in the Scene dock to change what draws on top.", _add_layer)
+	_new_layer_btn = _make_button("+ Layer behind",
+		"Add a layer behind the selected layer.", _add_layer)
 	_new_layer_btn.flat = true
 	title_row.add_child(_new_layer_btn)
 	title_row.add_child(_tut_show_btn)
@@ -293,7 +348,7 @@ func _build_ui() -> void:
 	_drop_zone = Label.new()
 	_drop_zone.text = "Drag images, Node2D scenes or a folder\nhere from the FileSystem dock"
 	if Edition.max_items() >= 0:
-		_drop_zone.text += "\n(Lite: up to %d)" % Edition.max_items()
+		_drop_zone.text += "\nLite · %d slots per list" % Edition.max_items()
 	_drop_zone.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_drop_zone.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_drop_zone.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -312,7 +367,7 @@ func _build_ui() -> void:
 	_notice.visible = false
 	props.add_child(_notice)
 	_example_btn = _make_button("Use example props",
-		"No art yet? Adds a few trees, bushes and rocks that come with the plugin, so you can try painting right away.", _use_example_props)
+		"Add trees, bushes and rocks. Paint turns on automatically. Drag in the 2D view to try it.", _use_example_props)
 	props.add_child(_example_btn)
 	_items_header = Label.new()
 	_items_header.modulate = Color(1, 1, 1, 0.6)
@@ -321,9 +376,11 @@ func _build_ui() -> void:
 	_items_box = VBoxContainer.new()
 	props.add_child(_items_box)
 	_stats = Label.new()
-	_stats.modulate = Color(1, 1, 1, 0.6)
+	_stats.modulate = Color(1, 1, 1, 0.8)
+	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_stats.tooltip_text = "How many props the brush has painted on the selected layer."
 	_stats.mouse_filter = Control.MOUSE_FILTER_PASS
+	_stats.mouse_entered.connect(_show_prop_counts)
 	props.add_child(_stats)
 	# Drops anywhere on the dock add props.
 	for c: Control in [self, _drop_zone, _items_box]:
@@ -403,7 +460,7 @@ func _build_ui() -> void:
 	# Erasing and repeatability: folded away.
 	var adv := _add_section("Erasing & more", true)
 	_add_number(adv, "Erase strength", "erase_strength", 0.05, 1, 0.01, "1 removes everything under the brush. Lower values thin props out.")
-	_add_check(adv, "Erase only the props listed above", "erase_only_palette", "Erase only removes props that are ticked in the list above. Untick the trees to erase just the grass.")
+	_add_check(adv, "Erase only ticked props", "erase_only_palette", "Erase only removes props that are ticked in the list above. Untick the trees to erase just the grass.")
 	_add_number(adv, "Random seed", "random_seed", 0, 2147483647, 1, "0 = new randomness every stroke. Any other number repeats the same result.")
 	var arow := HBoxContainer.new()
 	arow.add_child(_make_button("Clear layer", "Removes local painted props. Source scene props stay in place. Ctrl+Z brings local props back.", _on_clear_layer))
@@ -435,6 +492,11 @@ func _build_ui() -> void:
 		_palette_label.visible = false
 		_root.add_child(_palette_label) # in the tree, so it's freed with the panel
 
+	var editions := Label.new()
+	editions.text = "Lite places individual props with Place one. Pro adds automatic rows, shapes and unlimited prop lists."
+	editions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	editions.modulate.a = 0.75
+	_content.add_child(editions)
 	_build_update_help()
 
 
@@ -487,9 +549,8 @@ func _build_tutorial() -> void:
 	head.add_child(hl)
 	var hide_btn := _make_button("Hide", "Hide the tutorial. Bring it back with the Tutorial button.", func(): _set_tutorial_hidden(true))
 	hide_btn.flat = true
-	_tut_restart_btn = _make_button("Restart", "Show the steps again from the start.", _restart_tutorial)
+	_tut_restart_btn = _make_button("Restart checklist", "Reset the checklist. Keep your layer, props and current tool.", _restart_tutorial)
 	_tut_restart_btn.flat = true
-	head.add_child(_tut_restart_btn)
 	head.add_child(hide_btn)
 	box.add_child(head)
 	var n := 1
@@ -508,6 +569,7 @@ func _build_tutorial() -> void:
 	_tut_done_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tut_done_label.add_theme_color_override(&"font_color", Color(0.5, 0.9, 0.55))
 	box.add_child(_tut_done_label)
+	box.add_child(_tut_restart_btn)
 	_root.add_child(_tut_panel)
 
 
@@ -552,6 +614,12 @@ static func inactive_prop_hint(palette: ScatterPalette) -> String:
 	return "Drag an image or Node2D scene into What to paint."
 
 
+func set_tutorial_mode(mode: int) -> void:
+	if mode != _tutorial_mode:
+		_tutorial_mode = mode
+		_refresh_tutorial()
+
+
 func _refresh_tutorial() -> void:
 	if _tut_panel == null:
 		return
@@ -568,7 +636,7 @@ func _refresh_tutorial() -> void:
 	if live["layer"] and _palette == null:
 		hint = "Click Create palette to choose props for this layer."
 	if _items_header != null:
-		var legend := "Tick = use it · number = how often it appears" if Edition.allows(&"weights") else "Tick = use it"
+		var legend := "Tick to paint · number = relative frequency" if Edition.allows(&"weights") else "Tick to paint · untick to skip"
 		_items_header.text = legend if hint.is_empty() else hint
 	for step in TUTORIAL_STEPS:
 		if not _tut_labels.has(step[0]):
@@ -576,6 +644,18 @@ func _refresh_tutorial() -> void:
 		var l: Label = _tut_labels[step[0]]
 		var done: bool = live.get(step[0], _progress.get(step[0], false))
 		var instruction: String = hint if step[0] == "props" and not hint.is_empty() else step[1]
+		if not done and step[0] == "painted" and live["props"]:
+			match _tutorial_mode:
+				Toolbar.Mode.PAINT:
+					instruction = "Paint is on. Drag in the 2D view, or press P to place one."
+				Toolbar.Mode.SINGLE:
+					instruction = "Place one is on. Click in the 2D view."
+				Toolbar.Mode.NONE:
+					instruction = "Paint is off. Press B to paint or P to place one."
+		if done and step[0] == "painted":
+			instruction = "Placed props in this project."
+		elif done and step[0] == "erased":
+			instruction = "Erased props. Ctrl+Z undoes the last edit."
 		l.text = ("✓ " if done else "") + "%d. %s" % [l.get_meta(&"number"), instruction]
 		if done:
 			l.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.45))
@@ -871,7 +951,14 @@ func _on_lock_props() -> void:
 	if plugin == null or _active_layer_root() == null:
 		return
 	var n: int = plugin.lock_painted_props()
-	_tools_status.text = ("Locked %d props: Erase and Clear layer leave them alone now." % n) if n > 0 else "No local props to lock."
+	# Lock changes metadata only. A scene undo leaves the child count intact.
+	if n > 0 and undo_redo != null and not is_instance_valid(_lock_history):
+		var root := EditorInterface.get_edited_scene_root()
+		_lock_history = undo_redo.get_history_undo_redo(undo_redo.get_object_history_id(root))
+		if _lock_history != null and not _lock_history.version_changed.is_connected(_history_changed):
+			_lock_history.version_changed.connect(_history_changed)
+	_stats_timer = 0.0
+	_tools_status.text = ("Locked %d. These stay in the scene but leave the brush count. Ctrl+Z unlocks them." % n) if n > 0 else "No local props to lock."
 
 
 func _add_color(parent: Control, label: String, prop: String) -> void:
@@ -900,6 +987,8 @@ func _add_color(parent: Control, label: String, prop: String) -> void:
 # Both list replacements and nested prop edits can change the brush mid-drag.
 # Cancel immediately, even if rebuilding the rows must wait until the next frame.
 func _on_props_changed() -> void:
+	if _notice != null and not _writing_item:
+		_notice.hide()
 	if plugin != null:
 		plugin.cancel_palette_input()
 	if not _writing_item:
@@ -1040,7 +1129,7 @@ func _remove_button(row: Control, index: int, item: ScatterItem) -> Button:
 	var rm := Button.new()
 	rm.icon = get_theme_icon(&"Remove", &"EditorIcons")
 	rm.flat = true
-	rm.tooltip_text = "Remove this prop from the list (Ctrl+Z brings it back)."
+	rm.tooltip_text = "Remove from this list to free a slot. Props already painted stay in the scene. Ctrl+Z restores the entry."
 	rm.pressed.connect(func():
 		if _can_edit_row(row, index, item):
 			_remove_item(index))
@@ -1221,14 +1310,15 @@ func _add_paths(paths: PackedStringArray, action: String) -> void:
 	if bad_root:
 		messages.append("Skipped scenes without a Node2D root. Use a 2D scene or an image.")
 	if skipped > 0:
-		messages.append("Lite holds up to %d props, so %d %s not added. Pro has no limit." % [limit, skipped, "was" if skipped == 1 else "were"])
-	_notice.text = "\n".join(messages)
-	_notice.visible = not messages.is_empty()
+		messages.append("All %d Lite slots are full. Skipped %d. Use the minus button on a row, then drop your art again. Painted props stay." % [limit, skipped])
 	if items.size() != _palette.items.size():
 		var fit := _fit_to_props(items) if was_empty else {}
 		_set_items(items, action, fit)
 		if was_empty:
 			start_painting.emit()
+	# Show this drop's result after the list change clears the previous one.
+	_notice.text = "\n".join(messages)
+	_notice.visible = not messages.is_empty()
 
 
 ## Big art with the default Gap paints an overlapping blob, so when the first

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4-rc3 · Private test
+- Example props turn Paint on immediately. The button now reads **Stop painting** while Paint is active. Click it or press Esc to stop. Press B to resume or P for Place one.
+- **Restart checklist** resets only the Getting started steps. Your layer, props and current tool stay as they are.
+- **+ Layer behind** names where the new layer will draw. Create the foreground first or reorder sibling layers in the Scene dock.
+- See the current layer count after an edit or Undo. Hover the count to check the local mix.
+- Getting started now covers Place one and Erase. The toolbar explains when only ticked types will be erased.
+- When all three slots are full, the panel shows how to make space. Removing an example leaves your painted props in place.
+
 ## 1.0.3
 - Erase, Clear layer and Lock props now leave inherited props in the base scene. Local props stay editable, and source props still count toward spacing.
 - Save and reopen a derived level without losing position overrides or children attached to inherited props.
