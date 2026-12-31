@@ -113,13 +113,46 @@ func _add_dock() -> void:
 		_dock_wrapper.set(&"title", "Vu Scatter")
 		_dock_wrapper.set(&"layout_key", "vu_scatter_2d")
 		_dock_wrapper.set(&"dock_icon", _icon)
-		_dock_wrapper.set(&"default_slot", ClassDB.class_get_integer_constant(&"EditorDock", &"DOCK_SLOT_RIGHT_UL"))
 		_dock_wrapper.add_child(_dock)
+	_place_dock(false)
+
+
+func _place_dock(left: bool) -> void:
+	if is_instance_valid(_dock_wrapper):
+		var slot := &"DOCK_SLOT_LEFT_UR" if left else &"DOCK_SLOT_RIGHT_UL"
+		_dock_wrapper.set(&"default_slot", ClassDB.class_get_integer_constant(&"EditorDock", slot))
 		call(&"add_dock", _dock_wrapper)
 	else:
-		add_control_to_dock(DOCK_SLOT_RIGHT_UL, _dock)
+		add_control_to_dock(DOCK_SLOT_LEFT_UR if left else DOCK_SLOT_RIGHT_UL, _dock)
 		if _icon != null and has_method(&"set_dock_tab_icon"):
 			call(&"set_dock_tab_icon", _dock, _icon)
+
+
+# The editor's own minimum width can put the right dock outside a small
+# window. Keep the same controls and state, and leave floating docks alone.
+var _clipped_frames := 0
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_dock) or not _dock.is_visible_in_tree() or _stroking or _dock._creating_scene:
+		_clipped_frames = 0
+		return
+	var rect := _dock.get_global_rect()
+	var width := _dock.get_viewport_rect().size.x
+	if width < 500 or rect.position.x < width * 0.5 or rect.end.x <= width + 1 or _dock.get_window() != EditorInterface.get_base_control().get_window():
+		_clipped_frames = 0
+		return
+	# Ignore temporary geometry during startup, tab changes and resizing.
+	_clipped_frames += 1
+	if _clipped_frames < 4:
+		return
+	_clipped_frames = 0
+	if is_instance_valid(_dock_wrapper):
+		call(&"remove_dock", _dock_wrapper)
+	else:
+		remove_control_from_docks(_dock)
+	_place_dock(true)
+	_focus_dock()
 
 
 func _remove_dock() -> void:
@@ -534,10 +567,11 @@ func _draw_hint_bar(overlay: Control, es: float) -> void:
 	var fs := roundi(14 * es)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var pad := Vector2(10, 6) * es
-	var h := font.get_height(fs)
+	w = minf(ceilf(w), maxf(1, overlay.size.x - 2 * pad.x - 12 * es))
+	var h := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, w, fs).y
 	var box := Rect2(Vector2((overlay.size.x - w) * 0.5 - pad.x, overlay.size.y - h - pad.y * 2 - 22 * es), Vector2(w, h) + pad * 2)
 	overlay.draw_rect(box, Color(0, 0, 0, 0.6))
-	overlay.draw_string(font, box.position + Vector2(pad.x, pad.y + font.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.9))
+	overlay.draw_multiline_string(font, box.position + Vector2(pad.x, pad.y + font.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, -1, Color(1, 1, 1, 0.9))
 
 
 func _forward_canvas_draw_over_viewport(overlay: Control) -> void:

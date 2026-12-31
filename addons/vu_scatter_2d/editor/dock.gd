@@ -43,6 +43,7 @@ var _tutorial_mode := Toolbar.Mode.NONE
 var _tut_panel: PanelContainer
 var _tut_labels := {} # step key -> Label
 var _tut_done_label: Label
+var _tut_heading: Label
 var _tut_show_btn: Button
 var _tut_restart_btn: Button
 var _add_layer_btn: Button
@@ -129,13 +130,14 @@ func _show_prop_counts() -> void:
 
 func _init() -> void:
 	name = "Vu Scatter"
-	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 
 
 func _ready() -> void:
 	_es = EditorInterface.get_editor_scale()
-	custom_minimum_size = Vector2(180, 200) * _es
+	custom_minimum_size = Vector2(224, 200) * _es
 	_build_ui()
+	resized.connect(_refresh_tutorial)
 	if undo_redo != null and not undo_redo.version_changed.is_connected(_history_changed):
 		undo_redo.version_changed.connect(_history_changed)
 	set_layer(null)
@@ -306,7 +308,7 @@ func _build_ui() -> void:
 	_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_root)
 
-	var title_row := HBoxContainer.new()
+	var title_row := HFlowContainer.new()
 	var title := Label.new()
 	title.text = Edition.display_name()
 	title.add_theme_font_size_override(&"font_size", roundi(15 * _es))
@@ -324,8 +326,6 @@ func _build_ui() -> void:
 	title_row.add_child(_guide_btn)
 	_root.add_child(title_row)
 
-	_build_tutorial()
-
 	_hint = Label.new()
 	_hint.text = "Props are painted into a scatter layer. Add one, or select one in the Scene dock."
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -338,6 +338,10 @@ func _build_ui() -> void:
 			if _palette == null and is_instance_valid(_layer) and _layer.palette == null:
 				_on_new_palette())
 	_root.add_child(_create_palette_btn)
+	_example_btn = _make_button("Use example props",
+		"Add trees, bushes and rocks. Paint turns on automatically. Drag in the 2D view to try it.", _use_example_props)
+	_root.add_child(_example_btn)
+	_build_tutorial()
 
 	_content = VBoxContainer.new()
 	_content.add_theme_constant_override(&"separation", roundi(4 * _es))
@@ -366,9 +370,6 @@ func _build_ui() -> void:
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice.visible = false
 	props.add_child(_notice)
-	_example_btn = _make_button("Use example props",
-		"Add trees, bushes and rocks. Paint turns on automatically. Drag in the 2D view to try it.", _use_example_props)
-	props.add_child(_example_btn)
 	_items_header = Label.new()
 	_items_header.modulate = Color(1, 1, 1, 0.6)
 	_items_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -432,7 +433,7 @@ func _build_ui() -> void:
 			_tile_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			srow.add_child(_tile_status)
 			place.add_child(srow)
-			var trow := HBoxContainer.new()
+			var trow := HFlowContainer.new()
 			trow.add_child(_make_button("Pick tile type…", "Then click a tile in the 2D view: props will only land on tiles of that type (e.g. only on grass).", _on_pick_tile))
 			trow.add_child(_make_button("Any tile", "Props land on every tile, whatever its type.", _on_any_tile))
 			place.add_child(trow)
@@ -462,7 +463,7 @@ func _build_ui() -> void:
 	_add_number(adv, "Erase strength", "erase_strength", 0.05, 1, 0.01, "1 removes everything under the brush. Lower values thin props out.")
 	_add_check(adv, "Erase only ticked props", "erase_only_palette", "Erase only removes props that are ticked in the list above. Untick the trees to erase just the grass.")
 	_add_number(adv, "Random seed", "random_seed", 0, 2147483647, 1, "0 = new randomness every stroke. Any other number repeats the same result.")
-	var arow := HBoxContainer.new()
+	var arow := HFlowContainer.new()
 	arow.add_child(_make_button("Clear layer", "Removes local painted props. Source scene props stay in place. Ctrl+Z brings local props back.", _on_clear_layer))
 	arow.add_child(_make_button("Lock props", "Protect local props from Erase and Clear layer. Ctrl+Z makes them editable again.", _on_lock_props))
 	adv.add_child(arow)
@@ -478,7 +479,7 @@ func _build_ui() -> void:
 		_palette_label.clip_text = true
 		_palette_label.modulate = Color(1, 1, 1, 0.6)
 		pre.add_child(_palette_label)
-		var brow := HBoxContainer.new()
+		var brow := HFlowContainer.new()
 		brow.add_child(_make_button("Save…", "Save the props and settings as a .tres preset to reuse on other layers.", _on_save_palette))
 		brow.add_child(_make_button("Load…", "Use a saved preset on this layer.", _on_load_palette))
 		brow.add_child(_make_button("Start over", "Empties the list and puts every setting back to default (painted props stay). Ctrl+Z undoes.", _on_new_palette))
@@ -543,6 +544,7 @@ func _build_tutorial() -> void:
 	_tut_panel.add_child(box)
 	var head := HBoxContainer.new()
 	var hl := Label.new()
+	_tut_heading = hl
 	hl.text = "Getting started"
 	hl.add_theme_font_size_override(&"font_size", roundi(14 * _es))
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -565,7 +567,7 @@ func _build_tutorial() -> void:
 		_tut_labels[step[0]] = l
 		n += 1
 	_tut_done_label = Label.new()
-	_tut_done_label.text = "That's it! Ctrl+S saves the scene, F6 plays it. Brush and Variety below change size, amount and look. The ? button at the top opens the full guide."
+	_tut_done_label.text = "That's it! Ctrl+S saves the scene. F6 plays it. The ? button opens the guide."
 	_tut_done_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tut_done_label.add_theme_color_override(&"font_color", Color(0.5, 0.9, 0.55))
 	box.add_child(_tut_done_label)
@@ -626,6 +628,10 @@ func _refresh_tutorial() -> void:
 	var hidden: bool = _progress.get("hidden", false)
 	_tut_panel.visible = not hidden
 	_tut_show_btn.visible = hidden
+	# In a short tab, completed steps must not push the next action below the fold.
+	# Keep the same progress and return to the full checklist when the tab grows.
+	var compact := size.y < 540 * _es
+	_tut_heading.text = "Getting started"
 	var current_found := false
 	# Steps 1-2 follow what's selected right now; steps 3-4 are remembered once done.
 	var live := {
@@ -643,6 +649,9 @@ func _refresh_tutorial() -> void:
 			continue
 		var l: Label = _tut_labels[step[0]]
 		var done: bool = live.get(step[0], _progress.get(step[0], false))
+		l.visible = not compact or (not done and not current_found)
+		if compact and l.visible:
+			_tut_heading.text = "Step %d of %d" % [l.get_meta(&"number"), _tut_labels.size()]
 		var instruction: String = hint if step[0] == "props" and not hint.is_empty() else step[1]
 		if not done and step[0] == "painted" and live["props"]:
 			match _tutorial_mode:
@@ -652,6 +661,8 @@ func _refresh_tutorial() -> void:
 					instruction = "Place one is on. Click in the 2D view."
 				Toolbar.Mode.NONE:
 					instruction = "Paint is off. Press B to paint or P to place one."
+				_:
+					instruction = "Switch tools with B to paint or P to place one."
 		if done and step[0] == "painted":
 			instruction = "Placed props in this project."
 		elif done and step[0] == "erased":
@@ -677,7 +688,7 @@ func _refresh_hint() -> void:
 	var text := "Props are painted into a scatter layer. Add one, or select one in the Scene dock."
 	var can_add := true
 	if root == null:
-		text = "No scene is open yet. Click below and we'll make a 2D scene for you (saved as %s) with a scatter layer in it." % _new_scene_path().get_file()
+		text = "Add a layer to create a 2D scene saved as %s." % _new_scene_path().get_file()
 	elif root is Node3D:
 		text = "This is a 3D scene. Vu Scatter paints in 2D: open a 2D scene, or close this tab and click below to make one."
 		can_add = false

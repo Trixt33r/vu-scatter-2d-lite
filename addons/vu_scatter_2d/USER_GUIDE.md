@@ -1,8 +1,12 @@
-# Vu Scatter 2D Lite 1.0.4-rc3 · User Guide
+# Vu Scatter 2D Lite 1.0.4 · User Guide
 
 Vu Scatter 2D lets you paint trees, rocks, grass, crates and any other props onto 2D levels with a brush, right in the Godot editor. You choose what to paint, how dense it is and how much each prop varies, then drag across your level. Every stroke can be undone in one step.
 
 This version targets Godot 4.4.1 and 4.7. Try it on a copy of your project before using it in production. Lite includes the Forest demo and up to three props per layer. Features marked Pro require the paid edition.
+
+**In this update**
+
+Look for Vu Scatter on the right or beside Scene on the left. Short panels show one step at a time. The toolbar wraps onto another row in narrow windows. Find “+ Add scatter layer” and “Use example props” above the Getting started checklist.
 
 **Updating an existing project**
 
@@ -16,7 +20,7 @@ Open this guide any time with the **?** button at the top of the Vu Scatter pane
 
 **What it does:** you pick some images or scenes (trees, rocks, grass…), then drag your mouse over the level and copies of them appear. Each copy gets a slightly different size and angle, so it looks natural.
 
-1. **Turn it on.** Project > Project Settings > Plugins > tick **Vu Scatter 2D**. The **Vu Scatter** panel opens on the right with a short **Getting started** list that ticks itself off as you go.
+1. **Turn it on.** Project > Project Settings > Plugins > tick **Vu Scatter 2D**. The **Vu Scatter** panel usually opens on the right. If you cannot see it, check the tabs beside Scene on the left. The panel shows a short **Getting started** list that ticks itself off as you go.
 2. **Click "+ Add scatter layer".** This adds the node your props go into. In an empty project (no scene open) it also makes a 2D scene for you, saved as `level.tscn`.
 3. **Click "Use example props"** to try it with a few trees, bushes and rocks that come with the plugin, or drag your own images (`.png`, `.svg`), scenes (`.tscn`) or a whole folder from the **FileSystem** dock into the box. Brush size and Gap adjust to the size of your art. The examples turn **Paint** on immediately. When the button says **Stop painting**, you can start dragging. Click it or press **Esc** to stop.
 4. **Drag over your level.** The green circle is your brush. Press **P** for **Place one** and click once. Press **B** to resume painting.

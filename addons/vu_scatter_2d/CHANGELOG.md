@@ -1,6 +1,7 @@
 # Changelog
 
-## 1.0.4-rc3 · Private test
+## 1.0.4
+- Look for Vu Scatter on the right or beside Scene on the left. Short panels show one step at a time. The toolbar wraps onto another row in narrow windows. Find “+ Add scatter layer” and “Use example props” above the Getting started checklist.
 - Example props turn Paint on immediately. The button now reads **Stop painting** while Paint is active. Click it or press Esc to stop. Press B to resume or P for Place one.
 - **Restart checklist** resets only the Getting started steps. Your layer, props and current tool stay as they are.
 - **+ Layer behind** names where the new layer will draw. Create the foreground first or reorder sibling layers in the Scene dock.

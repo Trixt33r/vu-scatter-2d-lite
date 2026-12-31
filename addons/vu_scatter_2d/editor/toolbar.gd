@@ -1,5 +1,5 @@
 @tool
-extends HBoxContainer
+extends HFlowContainer
 ## Paint / Erase / Place one buttons in the 2D editor's top menu bar.
 
 signal mode_changed(mode: int)
@@ -50,12 +50,14 @@ const HINTS := {
 
 func _init() -> void:
 	_group.allow_unpress = true
-	add_child(VSeparator.new())
 	_add_button(Mode.PAINT, "Paint", "Drag to paint. B starts Paint. Click Stop painting or press Esc to stop.\nShift + drag erases. [ and ] resize.")
 	_add_button(Mode.ERASE, "Erase", "Erase painted props under the brush (left drag). Only removes props the brush made.\nShortcut: E (while a Vu Scatter tool is on). Esc stops.")
 	_add_button(Mode.SINGLE, "Place one", "Place exactly one prop where you click, e.g. a sign or a torch.\nShortcut: P. Esc stops.")
 	if Edition.allows(&"line"):
 		_add_button(Mode.LINE, "Shape", "Place props along a shape, end to end: a line of fence, a fenced yard, a ring of stones, a spiral or an orchard in rows.\nPick the shape next to this button, then drag.\nShortcuts: U = Shape, Shift+U = next shape, L = Fill area.")
+		var shape_row := HBoxContainer.new()
+		add_child(shape_row)
+		_buttons[Mode.LINE].reparent(shape_row, false)
 		_shape_pick = OptionButton.new()
 		const TIPS := [
 			"A straight row: fences, walls, torches. Snaps to straight lines; hold Shift for any angle.",
@@ -75,21 +77,21 @@ func _init() -> void:
 			if _mode != Mode.LINE:
 				mode_changed.emit(Mode.LINE) # picking a shape turns the tool on
 			_update_hint())
-		add_child(_shape_pick)
+		shape_row.add_child(_shape_pick)
 	if Edition.allows(&"reroll"):
 		_add_button(Mode.REROLL, "Shuffle", "Drag over painted props to give them a new random size, tilt, mirror and color. They stay where they are.\nShortcut: Shift+B. Esc stops.")
 	_radius_label = Label.new()
 	_radius_label.tooltip_text = "Brush size. Change it with the [ and ] keys."
 	_radius_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_radius_label)
-	add_child(VSeparator.new())
 	_strip_title = Label.new()
 	_strip_title.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(_strip_title)
+	var strip := HBoxContainer.new()
+	add_child(strip)
+	strip.add_child(_strip_title)
 	_props_strip = HBoxContainer.new()
 	_props_strip.add_theme_constant_override(&"separation", 2)
-	add_child(_props_strip)
-	add_child(VSeparator.new())
+	strip.add_child(_props_strip)
 	_hint_label = Label.new()
 	_hint_label.modulate = Color(1, 1, 1, 0.65)
 	# The hint may be cut short on narrow screens instead of widening the editor.
@@ -119,6 +121,26 @@ func _ready() -> void:
 	paint.text = "Stop painting"
 	paint.custom_minimum_size.x = paint.get_minimum_size().x
 	paint.text = "Stop painting" if _mode == Mode.PAINT else "Paint"
+	get_viewport().size_changed.connect(_fit_width)
+	pre_sort_children.connect(_fit_width)
+	_fit_width()
+
+
+# The surrounding canvas menu asks for our minimum width. Allow a second
+# row before the toolbar forces the editor's side panels out of the window.
+func _fit_width() -> void:
+	if not is_inside_tree():
+		return
+	var natural := 0.0
+	var gap := get_theme_constant(&"h_separation")
+	for child in get_children():
+		if child is Control and child.visible:
+			if natural > 0:
+				natural += gap
+			natural += child.get_combined_minimum_size().x
+	var scale_factor := EditorInterface.get_editor_scale()
+	var limit := maxf(320 * scale_factor, get_viewport_rect().size.x - 534 * scale_factor)
+	custom_minimum_size.x = minf(ceilf(natural), floorf(limit))
 
 
 func _add_button(mode: Mode, text: String, tip: String) -> void:
@@ -219,7 +241,7 @@ func _update_hint() -> void:
 	if not _has_props and _mode == Mode.ERASE and _erase_only_palette:
 		_hint_label.text = _prop_hint if not _prop_hint.is_empty() else "Add a prop under What to paint to use filtered erase."
 	elif not _has_props and _mode in [Mode.PAINT, Mode.SINGLE, Mode.LINE, Mode.NONE]:
-		_hint_label.text = _prop_hint if not _prop_hint.is_empty() else "First pick what to paint in the Vu Scatter panel (right)"
+		_hint_label.text = _prop_hint if not _prop_hint.is_empty() else "First pick what to paint in the Vu Scatter panel"
 	elif _mode == Mode.ERASE and _erase_only_palette:
 		_hint_label.text = "Drag to erase only ticked props · Esc stops"
 	elif _mode == Mode.LINE:

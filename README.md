@@ -1,5 +1,7 @@
 # Vu Scatter 2D Lite
 
+**Version 1.0.4** · [Changelog](addons/vu_scatter_2d/CHANGELOG.md)
+
 Paint trees, rocks, grass and other props onto your 2D levels, right in the Godot 4 editor. Works on Godot 4.4, 4.5, 4.6 and 4.7.
 
 ![Painting in the editor](media/preview_1_editor.png)
@@ -16,12 +18,17 @@ Paint trees, rocks, grass and other props onto your 2D levels, right in the Godo
 - Clear layer and Lock props.
 - A Forest demo scene and example trees, bushes and rocks to try it straight away.
 
+## Update an existing project
+
+Back up the project and close Godot. Move the previous `addons/vu_scatter_2d` folder outside the project and copy the new folder into its place. Keep your scenes and art. Install one edition at a time.
+
 ## Install
 
 1. In Godot, open the **AssetLib** tab, search for **Vu Scatter 2D Lite**, click **Download**, then **Install**.
    (Or copy the `addons/vu_scatter_2d` folder from this repository into your project.)
 2. **Project > Project Settings > Plugins**: tick **Vu Scatter 2D**.
-3. The **Vu Scatter** panel opens on the right with a short Getting started list. Follow it.
+3. Find **Vu Scatter** on the right or beside Scene on the left. Short panels show one step at a time.
+4. Click **+ Add scatter layer**, then **Use example props**. Drag in the 2D view to paint. Press Esc to stop, B to resume or P to place one prop.
 
 The full illustrated guide: click the **?** button at the top of the Vu Scatter panel, or open `addons/vu_scatter_2d/USER_GUIDE.pdf` (or `USER_GUIDE.html`).
 
